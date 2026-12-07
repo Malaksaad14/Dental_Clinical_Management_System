@@ -10,6 +10,7 @@ import { AccountsDirectory, PatientsDirectory, StaffDirectory } from './pages/Di
 import Profile from './pages/Profile'
 import Appointments from './pages/Appointments'
 import History from './pages/History'
+import ExchangeWorkspace from './pages/ExchangeWorkspace'
 import Reports from './pages/Reports'
 import Catalog from './pages/Catalog'
 import ModulePending from './pages/ModulePending'
@@ -46,6 +47,7 @@ export default function App(){
     <Route element={<RoleRoute allowed={['clinical_staff']}/> }>
       <Route element={<Layout/>}>
         <Route path="/staff" element={<Dashboard/>}/>
+        <Route path="/staff/hl7-exchange" element={<ExchangeWorkspace/>}/>
         <Route path="/staff/patients" element={<PatientsDirectory/>}/>
         <Route path="/staff/patients/new" element={<CreatePatient/>}/>
         <Route path="/staff/appointments" element={<Appointments/>}/>
@@ -59,6 +61,7 @@ export default function App(){
     <Route element={<RoleRoute allowed={['admin']}/> }>
       <Route element={<Layout/>}>
         <Route path="/admin" element={<Dashboard/>}/>
+        <Route path="/admin/hl7-exchange" element={<ExchangeWorkspace/>}/>
         <Route path="/admin/patients" element={<PatientsDirectory/>}/>
         <Route path="/admin/patients/new" element={<CreatePatient/>}/>
         <Route path="/admin/staff" element={<StaffDirectory/>}/>

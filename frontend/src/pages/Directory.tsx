@@ -4,11 +4,10 @@ import { api, messageFromError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import type { Patient, Staff, User } from '../types'
 
-import PatientExchange from './PatientExchange'
+import { canExchange } from './ExchangeWorkspace'
 
 export function PatientsDirectory() {
   const { user } = useAuth()
-  const [exchangeId, setExchangeId] = useState<number | null>(null)
   const [rows,setRows] = useState<Patient[]>([])
   const [error,setError] = useState('')
   const load = () => api.get<Patient[]>('/patients').then(r=>setRows(r.data)).catch(e=>setError(messageFromError(e)))
@@ -24,8 +23,7 @@ export function PatientsDirectory() {
   return <div className="panel"><div className="page-heading"><h1>Patients</h1><p>Patient details are visible only to authorized clinic staff.</p></div>
     <div className="action-row"><Link className="primary link-button" to={`${base}/patients/new`}>+ Create patient</Link></div>
     {error&&<p className="error" role="alert">{error}</p>}
-    <div className="table-wrap"><table><thead><tr><th>Patient ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Action</th></tr></thead><tbody>{rows.map(p=><tr key={p.id}><td>{p.id}</td><td>{p.first_name} {p.last_name}</td><td>{p.email}</td><td>{p.phone||'—'}</td><td><Link to={`${base}/appointments?patient_id=${p.id}`}>Book</Link> {(user?.role === "admin" || (user?.role === "clinical_staff" && user.staff_type !== "receptionist")) && <button className="small secondary" onClick={() => setExchangeId(p.id)}>HL7 exchange</button>} {user?.role==='admin'&&<button className="small secondary" onClick={()=>toggle(p)}>Deactivate</button>}</td></tr>)}</tbody></table></div>
-    {exchangeId !== null && <PatientExchange key={exchangeId} patientId={exchangeId} />}
+    <div className="table-wrap"><table><thead><tr><th>Patient ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Action</th></tr></thead><tbody>{rows.map(p=><tr key={p.id}><td>{p.id}</td><td>{p.first_name} {p.last_name}</td><td>{p.email}</td><td>{p.phone||'—'}</td><td><Link to={`${base}/appointments?patient_id=${p.id}`}>Book</Link> {canExchange(user) && <Link className="small secondary" to={`${base}/hl7-exchange?patient=${p.id}`}>HL7 exchange</Link>} {user?.role==='admin'&&<button className="small secondary" onClick={()=>toggle(p)}>Deactivate</button>}</td></tr>)}</tbody></table></div>
   </div>
 }
 
