@@ -99,7 +99,7 @@ class YoloAnalyzer(Analyzer):
 
     def analyze(self, png_bytes: bytes) -> List[Finding]:
         img = Image.open(io.BytesIO(png_bytes)).convert("RGB")
-        result = self.model.predict(img, conf=0.25, verbose=False)[0]
+        result = self.model.predict(img, conf=0.4, iou=0.5, imgsz=1024, verbose=False)[0]
         findings = []
         for box in result.boxes:
             raw = result.names[int(box.cls)].lower()
