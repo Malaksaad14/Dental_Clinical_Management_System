@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
+import { canExchange } from './ExchangeWorkspace'
 import Icon, { type IconName } from '../components/Icon'
 
 type ActionCard = { title: string; description: string; href: string; icon: IconName; tone: string; label: string }
@@ -24,6 +25,10 @@ export default function Dashboard() {
       { title: 'Doctor schedules', description: 'Configure weekly availability, services, and chairs.', href: '/catalog', icon: 'doctor' as IconName, tone: 'orange', label: 'Clinic setup' },
     ] : []),
   ]
+
+  if (canExchange(user)) {
+    cards.push({ title: 'HL7 Patient Exchange', description: 'Exchange patient details and a clinical summary.', href: '/hl7-exchange', icon: 'clipboard', tone: 'blue', label: 'Interoperability' })
+  }
 
   const heading = isPatient ? 'Your care, all in one place.' : isAdmin ? 'Your clinic, clearly organized.' : 'A smoother day starts here.'
   const greeting = isPatient ? 'PATIENT PORTAL' : isAdmin ? 'ADMIN DASHBOARD' : 'STAFF WORKSPACE'
