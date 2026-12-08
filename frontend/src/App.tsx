@@ -17,6 +17,7 @@ import MyBills from './pages/MyBills'
 import Invoices from './pages/Invoices'
 import InvoiceDetail from './pages/InvoiceDetail'
 import InvoiceNew from './pages/InvoiceNew'
+import Imaging from './pages/Imaging'
 
 function Home(){
   const {user,initializing}=useAuth()
@@ -39,6 +40,7 @@ export default function App(){
         <Route path="/patient/treatment-plans" element={<History initialTab="plans"/>}/>
         <Route path="/patient/prescriptions" element={<History initialTab="prescriptions"/>}/>
         <Route path="/patient/billing" element={<MyBills/>}/>
+        <Route path="/patient/imaging" element={<Imaging/>}/>
         <Route path="/patient/:section" element={<ModulePending/>}/>
       </Route>
     </Route>
@@ -50,6 +52,7 @@ export default function App(){
         <Route path="/staff/patients/new" element={<CreatePatient/>}/>
         <Route path="/staff/appointments" element={<Appointments/>}/>
         <Route path="/staff/history" element={<History/>}/>
+        <Route path="/staff/imaging" element={<Imaging/>}/>
         <Route path="/staff/billing" element={<Invoices/>}/>
         <Route path="/staff/billing/new" element={<InvoiceNew/>}/>
         <Route path="/staff/billing/:id" element={<InvoiceDetail/>}/>
@@ -66,6 +69,7 @@ export default function App(){
         <Route path="/admin/accounts" element={<AccountsDirectory/>}/>
         <Route path="/admin/appointments" element={<Appointments/>}/>
         <Route path="/admin/history" element={<History/>}/>
+        <Route path="/admin/imaging" element={<Imaging/>}/>
         <Route path="/admin/reports" element={<Reports/>}/>
         <Route path="/admin/catalog" element={<Catalog/>}/>
         <Route path="/admin/billing" element={<Invoices/>}/>

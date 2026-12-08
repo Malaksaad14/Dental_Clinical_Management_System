@@ -33,6 +33,7 @@ function userNavigation(role: string | undefined, staffType: string | null | und
       { path: '/billing', label: 'Billing', icon: 'credit-card' },
       ...(role === 'admin' || staffType !== 'receptionist' ? [
         { path: '/history', label: 'Clinical history', icon: 'clipboard' as IconName },
+        { path: '/imaging', label: 'Imaging & CDSS', icon: 'scan' as IconName },
       ] : []),
     ] },
   ]
