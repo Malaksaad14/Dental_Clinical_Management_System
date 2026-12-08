@@ -9,6 +9,7 @@ from app.models.prescription import Prescription, PrescriptionItem
 from app.models.dental import ClinicalNote
 from app.models.base_entities import ICD10Code
 from app.models.billing import Invoice, InvoiceItem, Payment
+from app.models.imaging import ImagingStudy, CdssAnalysis, CdssFinding
 
 __all__ = [
     "User",
@@ -27,7 +28,10 @@ __all__ = [
     "PrescriptionItem",
     "ClinicalNote",
     "ICD10Code" ,
-   "Invoice",
+    "Invoice",
     "InvoiceItem",
     "Payment",
+    "ImagingStudy",
+    "CdssAnalysis",
+    "CdssFinding",
 ]

@@ -20,20 +20,25 @@ from app.routers import (
     dental_records,
     treatment_plans,
     prescriptions,
+    imaging,
 )
 
-load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 app = FastAPI(
     title="Dental Clinical Management System",
     description="Backend API for Dental Clinical Management System - Authentication, Appointments, Dental Records & Treatment Planning",
     version="2.0.0"
 )
+app.include_router(imaging.router, prefix="/api/v1")
 
 # CORS configuration
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*", "http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
