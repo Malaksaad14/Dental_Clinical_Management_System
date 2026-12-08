@@ -1,4 +1,3 @@
-
 # Python
 .venv/
 venv/
@@ -19,7 +18,16 @@ __pycache__/
 node_modules/
 dist/
 coverage/
+*.tsbuildinfo
 
 # System files
 .DS_Store
 Thumbs.db
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+frontend/.vite/
+backend/ml_models/dental.pt

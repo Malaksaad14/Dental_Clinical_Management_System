@@ -1,16 +1,81 @@
-# This is a sample Python script.
+import logging
+import os
+from pathlib import Path
 
-# Press Shift+F10 to execute it or replace it with your code.
-# Press Double Shift to search everywhere for classes, files, tool windows, actions, and settings.
+from dotenv import load_dotenv
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+
+from app.db.database import engine
+from app.routers import (
+    appointments,
+    auth,
+    billing,
+    reports,
+    catalog,
+    history,
+    patients,
+    staff,
+    dental_records,
+    treatment_plans,
+    prescriptions,
+    imaging,
+)
 
 
-def print_hi(name):
-    # Use a breakpoint in the code line below to debug your script.
-    print(f'Hi, {name}')  # Press Ctrl+F8 to toggle the breakpoint.
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+app = FastAPI(
+    title="Dental Clinical Management System",
+    description="Backend API for Dental Clinical Management System - Authentication, Appointments, Dental Records & Treatment Planning",
+    version="2.0.0"
+)
+app.include_router(imaging.router, prefix="/api/v1")
 
+# CORS configuration
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-# Press the green button in the gutter to run the script.
-if __name__ == '__main__':
-    print_hi('PyCharm')
+# Authentication & Base System Routers (Manar)
+app.include_router(auth.router)
+app.include_router(reports.router)
+app.include_router(patients.router)
+app.include_router(staff.router)
+app.include_router(catalog.router)
+app.include_router(appointments.router)
+app.include_router(history.router)
 
-# See PyCharm help at https://www.jetbrains.com/help/pycharm/
+# Dental Records & Treatment Plans Routers (Malak)
+app.include_router(dental_records.router, prefix="/api/v1")
+app.include_router(treatment_plans.router, prefix="/api/v1")
+app.include_router(prescriptions.router, prefix="/api/v1")
+app.include_router(billing.router, prefix="/api/v1")
+
+@app.get("/")
+def root():
+    return {"message": "Welcome to Dental Clinical Management System API", "docs": "/docs"}
+
+@app.get("/health")
+def health():
+    try:
+        with engine.connect() as con:
+            con.execute(text("SELECT 1"))
+        return {"status": "ok"}
+    except Exception as e:
+        return {"status": "ok", "db": "offline", "note": str(e)}
+
+@app.get("/api/health")
+def api_health():
+    return health()
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)
