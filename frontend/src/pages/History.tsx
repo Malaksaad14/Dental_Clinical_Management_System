@@ -140,7 +140,7 @@ export default function History({ initialTab }: { initialTab?: 'chart' | 'plans'
         recorded_by: user?.id,
         ...record
       })
-      showToast(`Tooth #${record.tooth_number} saved (${record.condition})!`)
+      showToast(`Tooth #${record.tooth_number} saved (${record.condition})`)
       // Refresh chart from PostgreSQL
       const res = await api.get<{ teeth: Record<number, any[]> }>(`/api/v1/dental/patients/${patientId}/chart`)
       setTeethData(res.data.teeth || {})
@@ -172,7 +172,7 @@ export default function History({ initialTab }: { initialTab?: 'chart' | 'plans'
         dentist_id: user?.id || 1,
         ...planData
       })
-      showToast('Treatment plan created successfully!')
+      showToast('Treatment plan created successfully')
       const res = await api.get<any[]>(`/api/v1/treatment-plans/patients/${patientId}`)
       setPlans(res.data || [])
     } catch (err) {
@@ -228,7 +228,7 @@ export default function History({ initialTab }: { initialTab?: 'chart' | 'plans'
         dentist_id: user?.id || 1,
         ...rxData
       })
-      showToast('Prescription issued successfully!')
+      showToast('Prescription issued successfully')
       const res = await api.get<any[]>(`/api/v1/prescriptions/patients/${patientId}`)
       setPrescriptions(res.data || [])
     } catch (err) {
@@ -298,15 +298,14 @@ export default function History({ initialTab }: { initialTab?: 'chart' | 'plans'
       ]
     })
     setActiveTab('plans')
-    showToast(`Tooth #${finding.tooth_number} pre-filled in New Treatment Plan!`)
+    showToast(`Tooth #${finding.tooth_number} pre-filled in New Treatment Plan`)
   }
 
   return (
     <div className="panel" style={{ padding: '24px 28px' }}>
       {/* Toast Alert */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl text-xs font-semibold flex items-center gap-2 border border-slate-700 animate-in fade-in slide-in-from-bottom-3">
-          <span>✨</span>
+        <div className="fixed bottom-6 right-6 z-50 text-slate-900 text-sm font-semibold">
           <span>{toast}</span>
         </div>
       )}
@@ -482,37 +481,89 @@ export default function History({ initialTab }: { initialTab?: 'chart' | 'plans'
 
       {/* Tab 4: Medical History Background */}
       {activeTab === 'medical' && (
-        <div style={{ marginTop: '20px' }}>
+        <div style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 20 }}>
           {data && (
-            <div className="info-grid">
-              {(Object.keys(emptyHistory) as (keyof typeof emptyHistory)[]).map((key) => (
-                <div className="info-field" key={key}>
-                  <small>{key.replaceAll('_', ' ')}</small>
-                  <p>{data.medical?.[key] ?? 'Not recorded'}</p>
+            <section className="panel" style={{ padding: 20 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+                <div>
+                  <h2 className="section-heading" style={{ margin: 0 }}>Clinical Medical Summary</h2>
+                  <p className="hint" style={{ margin: '4px 0 0', fontSize: 13 }}>
+                    Recorded systemic conditions, allergies, active medications, and dental background.
+                  </p>
                 </div>
-              ))}
-            </div>
+                {data.medical?.updated_at && (
+                  <span className="hint" style={{ fontSize: 12 }}>
+                    Last updated: {new Date(data.medical.updated_at).toLocaleDateString()}
+                  </span>
+                )}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+                {([
+                  { key: 'conditions', label: 'Medical Conditions', bg: '#f0fdfa', border: '#99f6e4', accent: '#0f766e' },
+                  { key: 'allergies', label: 'Known Allergies', bg: '#fef2f2', border: '#fecaca', accent: '#b91c1c' },
+                  { key: 'current_medications', label: 'Current Medications', bg: '#eff6ff', border: '#bfdbfe', accent: '#1d4ed8' },
+                  { key: 'dental_history', label: 'Dental History', bg: '#f8fafc', border: '#e2e8f0', accent: 'var(--ink)' },
+                ] as const).map(({ key, label, bg, border, accent }) => {
+                  const val = data.medical?.[key]?.trim()
+                  return (
+                    <div
+                      key={key}
+                      style={{
+                        background: val ? bg : '#f8fafc',
+                        border: `1px solid ${val ? border : '#e2e8f0'}`,
+                        borderRadius: 12,
+                        padding: '14px 16px',
+                      }}
+                    >
+                      <div style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: val ? accent : 'var(--muted)' }}>
+                        {label}
+                      </div>
+                      <p style={{ margin: '8px 0 0', fontSize: 14, color: val ? 'var(--ink)' : 'var(--muted)', fontStyle: val ? 'normal' : 'italic', lineHeight: 1.5 }}>
+                        {val || 'Not recorded yet'}
+                      </p>
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
           )}
 
           {clinical && !patientMode && (
-            <div style={{ marginTop: '30px' }}>
-              <h2 className="section-heading">Update medical background</h2>
-              <form onSubmit={handleSaveMedical} className="form-grid">
-                {(Object.keys(emptyHistory) as (keyof typeof emptyHistory)[]).map((key) => (
-                  <label key={key}>
-                    {key.replaceAll('_', ' ')}
-                    <textarea
-                      rows={3}
-                      value={fields[key]}
-                      onChange={(e) => setFields((prev) => ({ ...prev, [key]: e.target.value }))}
-                    />
-                  </label>
-                ))}
-                <button className="primary span-all" type="submit">
-                  Save medical history
-                </button>
+            <section className="panel" style={{ padding: 20, background: '#f8fafc' }}>
+              <div style={{ marginBottom: 14 }}>
+                <h2 className="section-heading" style={{ margin: 0 }}>Update Medical Background</h2>
+                <p className="hint" style={{ margin: '4px 0 0', fontSize: 13 }}>
+                  Enter updated patient conditions, allergies, medications, or prior dental procedures.
+                </p>
+              </div>
+              <form onSubmit={handleSaveMedical} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
+                  {([
+                    { key: 'conditions', label: 'Medical Conditions', placeholder: 'e.g. Controlled hypertension, Type 2 diabetes...' },
+                    { key: 'allergies', label: 'Known Allergies', placeholder: 'e.g. Penicillin, Lidocaine, Latex...' },
+                    { key: 'current_medications', label: 'Current Medications', placeholder: 'e.g. Metformin 500mg, Aspirin...' },
+                    { key: 'dental_history', label: 'Dental History', placeholder: 'e.g. Previous root canal on #19, extraction...' },
+                  ] as const).map(({ key, label, placeholder }) => (
+                    <label key={key} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {label}
+                      <textarea
+                        rows={3}
+                        placeholder={placeholder}
+                        value={fields[key]}
+                        onChange={(e) => setFields((prev) => ({ ...prev, [key]: e.target.value }))}
+                        style={{ background: '#ffffff' }}
+                      />
+                    </label>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button className="primary" type="submit">
+                    Save medical history
+                  </button>
+                </div>
               </form>
-            </div>
+            </section>
           )}
         </div>
       )}

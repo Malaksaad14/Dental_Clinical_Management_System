@@ -39,13 +39,13 @@ const TOOTH_NAMES = {
 };
 
 const CONDITIONS = [
-  { id: 'healthy', label: 'Healthy', color: '#10b981' },
-  { id: 'caries', label: 'Caries / Decay', color: '#ef4444' },
-  { id: 'filled', label: 'Restored / Filled', color: '#0284c7' },
-  { id: 'crown', label: 'Crown / Cap', color: '#d97706' },
-  { id: 'root_canal', label: 'Root Canal (Endo)', color: '#9333ea' },
-  { id: 'missing', label: 'Missing / Extracted', color: '#475569' },
-  { id: 'implant', label: 'Dental Implant', color: '#0d9488' },
+  { id: 'healthy', label: 'Healthy', shortLabel: 'Healthy', color: '#FBF6E9', border: '#94A3B8' },
+  { id: 'caries', label: 'Caries / Decay', shortLabel: 'Caries', color: '#ef4444' },
+  { id: 'filled', label: 'Restored / Filled', shortLabel: 'Restored', color: '#0284c7' },
+  { id: 'crown', label: 'Crown / Cap', shortLabel: 'Crown', color: '#d97706' },
+  { id: 'root_canal', label: 'Root Canal (Endo)', shortLabel: 'Root Canal', color: '#9333ea' },
+  { id: 'missing', label: 'Missing / Extracted', shortLabel: 'Missing', color: '#475569' },
+  { id: 'implant', label: 'Dental Implant', shortLabel: 'Implant', color: '#0d9488' },
 ];
 
 const SURFACES = [
@@ -114,8 +114,14 @@ export default function DentalChart({ teethData = {}, onSaveRecord, onDeleteReco
         <div className="flex flex-wrap items-center gap-1.5">
           {CONDITIONS.map(c => (
             <span key={c.id} className="flex items-center gap-1 px-2 py-0.5 bg-slate-50 rounded-lg border border-slate-200 text-slate-700 font-medium text-[11px]">
-              <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
-              <span>{c.label.split(' ')[0]}</span>
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{
+                  backgroundColor: c.color,
+                  border: c.border ? `1px solid ${c.border}` : undefined,
+                }}
+              />
+              <span>{c.shortLabel}</span>
             </span>
           ))}
         </div>

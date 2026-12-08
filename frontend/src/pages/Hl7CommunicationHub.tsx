@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { messageFromError } from '../api/client'
 import {
   fetchHl7Examples,
@@ -14,7 +14,9 @@ const ACK_LABELS: Record<string, { label: string; bg: string; fg: string }> = {
 }
 
 export default function Hl7CommunicationHub() {
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [examples, setExamples] = useState<Hl7ExamplesResponse | null>(null)
+  const [sampleKey, setSampleKey] = useState('')
   const [message, setMessage] = useState('')
   const [expectedPatientId, setExpectedPatientId] = useState('')
   const [result, setResult] = useState<Hl7CommunicationResponse | null>(null)
@@ -25,14 +27,14 @@ export default function Hl7CommunicationHub() {
     fetchHl7Examples()
       .then((data) => {
         setExamples(data)
-        setMessage(data.examples.patient_oru_r01)
       })
       .catch((err) => setError(messageFromError(err)))
   }, [])
 
-  function loadExample(key: keyof Hl7ExamplesResponse['examples']) {
-    if (!examples) return
-    setMessage(examples.examples[key])
+  function handleSelectSample(key: string) {
+    setSampleKey(key)
+    if (!examples || !key) return
+    setMessage(examples.examples[key as keyof Hl7ExamplesResponse['examples']])
     setResult(null)
     setError('')
   }
@@ -45,6 +47,7 @@ export default function Hl7CommunicationHub() {
     }
     setError('')
     setResult(null)
+    setSampleKey('')
     try {
       setMessage((await file.text()).replace(/\r\n?/g, '\n'))
     } catch {
@@ -70,92 +73,131 @@ export default function Hl7CommunicationHub() {
   const badge = result ? ACK_LABELS[result.ack_code] : null
 
   return (
-    <div className="panel">
-      <div className="page-heading">
-        <h1>HL7 Communication Service</h1>
-        <p>
-          Shared client-server router for HL7 v2.5.1 Patient (<code>ORU^R01</code>) and Appointment (<code>SIU^S12–S15</code>) messages.
-        </p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="page-heading" style={{ marginBottom: 0 }}>
+        <h1>HL7 communication</h1>
+        <p>Validate and route HL7 v2.5.1 patient and appointment messages.</p>
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-        <button type="button" className="small secondary" disabled={!examples || busy} onClick={() => loadExample('patient_oru_r01')}>
-          Load Patient Example (ORU^R01)
-        </button>
-        <button type="button" className="small secondary" disabled={!examples || busy} onClick={() => loadExample('appointment_siu_s12')}>
-          Load Appointment Example (SIU^S12)
-        </button>
-        <button type="button" className="small secondary" disabled={!examples || busy} onClick={() => loadExample('invalid_structure')}>
-          Load Invalid Version (2.3)
-        </button>
-        <button type="button" className="small secondary" disabled={!examples || busy} onClick={() => loadExample('unsupported_type')}>
-          Load Unsupported Type (ADT^A01)
-        </button>
-      </div>
+      <section className="panel" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".hl7,.txt"
+          style={{ display: 'none' }}
+          onChange={(e) => {
+            const file = e.currentTarget.files?.[0]
+            e.currentTarget.value = ''
+            void handleFileUpload(file)
+          }}
+        />
 
-      <div className="form-grid" style={{ marginBottom: 12 }}>
-        <label>
-          Upload .hl7 / .txt file
-          <input
-            type="file"
-            accept=".hl7,.txt"
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+          <button
+            type="button"
+            className="secondary"
             disabled={busy}
+            onClick={() => fileInputRef.current?.click()}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" x2="12" y1="3" y2="15" />
+            </svg>
+            Upload .hl7 or .txt
+          </button>
+
+          <select
+            value={sampleKey}
+            disabled={!examples || busy}
+            onChange={(e) => handleSelectSample(e.target.value)}
+            style={{ flex: '1 1 240px' }}
+            aria-label="Load a sample HL7 message"
+          >
+            <option value="">Load a sample</option>
+            <option value="patient_oru_r01">Patient clinical record (ORU^R01)</option>
+            <option value="appointment_siu_s12">Appointment exchange (SIU^S12)</option>
+            <option value="invalid_structure">Invalid HL7 version (2.3)</option>
+            <option value="unsupported_type">Unsupported message type (ADT^A01)</option>
+          </select>
+        </div>
+
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          Incoming message
+          <textarea
+            rows={6}
+            value={message}
+            placeholder="Paste an HL7 v2.5.1 message or choose a sample above..."
+            disabled={busy}
+            style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace', fontSize: 13 }}
             onChange={(e) => {
-              const file = e.currentTarget.files?.[0]
-              e.currentTarget.value = ''
-              void handleFileUpload(file)
+              setMessage(e.target.value)
+              setResult(null)
+              setError('')
             }}
           />
         </label>
-        <label>
-          Expected Patient ID (optional validation)
-          <input
-            type="number"
-            min={1}
-            placeholder="Leave empty for any patient"
-            value={expectedPatientId}
-            disabled={busy}
-            onChange={(e) => setExpectedPatientId(e.target.value)}
-          />
-        </label>
-      </div>
 
-      <label style={{ display: 'block', marginBottom: 12 }}>
-        Incoming HL7 v2.5.1 Message
-        <textarea
-          rows={7}
-          value={message}
-          disabled={busy}
-          onChange={(e) => {
-            setMessage(e.target.value)
-            setResult(null)
-            setError('')
-          }}
-        />
-      </label>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12 }}>
+          <label style={{ flex: '1 1 240px', maxWidth: 340 }}>
+            Expected patient ID (optional)
+            <input
+              type="number"
+              min={1}
+              placeholder="Any patient"
+              value={expectedPatientId}
+              disabled={busy}
+              onChange={(e) => setExpectedPatientId(e.target.value)}
+            />
+          </label>
 
-      <div className="action-row" style={{ marginBottom: 16 }}>
-        <button type="button" className="primary" disabled={busy || !message.trim()} onClick={handleSend}>
-          {busy ? 'Routing message...' : 'Validate & Route Message'}
-        </button>
-        <button
-          type="button"
-          className="secondary"
-          disabled={busy}
-          onClick={() => {
-            setMessage('')
-            setResult(null)
-            setError('')
-          }}
-        >
-          Clear
-        </button>
-      </div>
+          <div className="action-row" style={{ margin: 0 }}>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => {
+                setMessage('')
+                setSampleKey('')
+                setResult(null)
+                setError('')
+              }}
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || !message.trim()}
+              onClick={handleSend}
+            >
+              {busy ? 'Routing...' : 'Validate and route'}
+            </button>
+          </div>
+        </div>
 
-      {error && <p role="alert" className="error">{error}</p>}
+        {error && <p role="alert" className="error" style={{ margin: 0 }}>{error}</p>}
+      </section>
 
-      {result && badge && (
-        <section className="panel" style={{ marginTop: 12, background: '#f8fafc' }}>
+      {!result ? (
+        <div style={{
+          border: '1.5px dashed #cbd5e1',
+          borderRadius: 12,
+          padding: '16px 20px',
+          textAlign: 'center',
+          color: 'var(--muted)',
+          fontSize: 13.5,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+        }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" />
+          </svg>
+          Validation result and ACK appear here.
+        </div>
+      ) : badge && (
+        <section className="panel" style={{ padding: 20, background: '#f8fafc' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 10 }}>
             <span style={{ background: badge.bg, color: badge.fg, padding: '4px 12px', borderRadius: 999, fontWeight: 700, fontSize: 13 }}>
               {badge.label}
