@@ -1,0 +1,58 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.deps import allow_roles
+from app.db.database import get_db
+from app.models import Patient, Staff, User
+from app.services.hl7_communication import (
+    HL7CommunicationResult,
+    get_message_examples,
+    process_hl7_message,
+)
+
+router = APIRouter(
+    prefix="/hl7/communication",
+    tags=["HL7 communication"],
+    dependencies=[Depends(allow_roles("clinical_staff"))],
+)
+
+
+class HL7SendRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=500000)
+    expected_patient_id: int | None = Field(default=None, gt=0)
+
+
+def _has_clinical_exchange_access(user: User, db: Session) -> bool:
+    if user.role == "admin":
+        return True
+    staff = db.query(Staff).filter(Staff.user_id == user.id).first()
+    return bool(user.role == "clinical_staff" and staff and staff.staff_type != "receptionist")
+
+
+@router.post("/send", response_model=HL7CommunicationResult)
+def send_hl7_message(
+    body: HL7SendRequest,
+    user: Annotated[User, Depends(allow_roles("clinical_staff"))],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """Validate an incoming HL7 v2.5.1 message, route it to its workflow, and return an HL7 ACK."""
+    return process_hl7_message(
+        body.message,
+        db,
+        expected_patient_id=body.expected_patient_id,
+        can_access_clinical=_has_clinical_exchange_access(user, db),
+    )
+
+
+@router.get("/examples")
+def hl7_examples(db: Annotated[Session, Depends(get_db)]):
+    """Return sample HL7 v2.5.1 messages and connection info for Members 3 & 4."""
+    patient_id = db.scalar(select(Patient.id).order_by(Patient.id).limit(1)) or 1
+    dentist_id = db.scalar(
+        select(Staff.id).where(Staff.staff_type == "dentist").order_by(Staff.id).limit(1)
+    ) or 1
+    return get_message_examples(patient_id=patient_id, dentist_id=dentist_id)

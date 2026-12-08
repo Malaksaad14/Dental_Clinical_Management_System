@@ -29,6 +29,9 @@ export default function Dashboard() {
   if (canExchange(user)) {
     cards.push({ title: 'HL7 Patient Exchange', description: 'Exchange patient details and a clinical summary.', href: '/hl7-exchange', icon: 'clipboard', tone: 'blue', label: 'Interoperability' })
   }
+  if (!isPatient) {
+    cards.push({ title: 'HL7 Communication Service', description: 'Validate and route HL7 v2.5.1 patient and appointment messages with ACK.', href: '/hl7-comm', icon: 'activity', tone: 'teal', label: 'HL7 Router' })
+  }
 
   const heading = isPatient ? 'Your care, all in one place.' : isAdmin ? 'Your clinic, clearly organized.' : 'A smoother day starts here.'
   const greeting = isPatient ? 'PATIENT PORTAL' : isAdmin ? 'ADMIN DASHBOARD' : 'STAFF WORKSPACE'
