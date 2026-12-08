@@ -30,3 +30,4 @@ Thumbs.db
 *.sqlite3
 
 frontend/.vite/
+backend/ml_models/dental.pt
