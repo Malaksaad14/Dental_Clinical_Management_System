@@ -32,6 +32,7 @@ function userNavigation(role: string | undefined, staffType: string | null | und
       { path: '/patients/new', label: 'Add patient', icon: 'user-plus' },
       { path: '/billing', label: 'Billing', icon: 'credit-card' },
       { path: '/hl7-comm', label: 'HL7 communication', icon: 'activity' },
+      { path: '/hl7-appointments', label: 'HL7 appointment exchange', icon: 'calendar' },
       ...(role === 'admin' || staffType !== 'receptionist' ? [
         { path: '/history', label: 'Clinical records', icon: 'clipboard' as IconName },
         { path: '/imaging', label: 'Imaging & CDSS', icon: 'scan' as IconName },

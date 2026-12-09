@@ -8,7 +8,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from app.db.database import engine
+from app.services.hl7_appointment_exchange import handle_appointment_hl7
+from app.services.hl7_communication import register_appointment_handler
 from app.routers import (
+    hl7_appointments,
     hl7_communication,
     hl7_patients,
     appointments,
@@ -34,6 +37,9 @@ app = FastAPI(
 )
 app.include_router(imaging.router, prefix="/api/v1")
 
+# HL7 appointment exchange (Member 4) plugs into the shared Communication Service.
+register_appointment_handler(handle_appointment_hl7)
+
 # CORS configuration
 app.add_middleware(
     CORSMiddleware,
@@ -50,6 +56,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(reports.router)
 app.include_router(hl7_communication.router)
+app.include_router(hl7_appointments.router)
 app.include_router(hl7_patients.router)
 app.include_router(patients.router)
 app.include_router(staff.router)
