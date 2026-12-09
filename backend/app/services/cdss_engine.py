@@ -1,10 +1,11 @@
 import io
+import os
 from dataclasses import dataclass, asdict
 from functools import lru_cache
 from pathlib import Path
 from typing import List, Optional
 
-from PIL import Image
+from PIL import Image, ImageStat
 
 
 @dataclass
@@ -76,9 +77,46 @@ class Analyzer:
         raise NotImplementedError
 
 
+class QualityOnlyAnalyzer(Analyzer):
+    """Preview-derived technical contrast measurement; never labels dental conditions."""
+    version = "quality-only-1.0"
+
+    def analyze(self, png_bytes: bytes) -> List[Finding]:
+        # No trained model is present: do NOT fabricate dental findings.
+        with Image.open(io.BytesIO(png_bytes)) as image:
+            image.verify()
+        return []
+
+    def describe(self, png_bytes: bytes) -> str:
+        return (
+            f"QUALITY ONLY / NOT DIAGNOSTIC: {describe_image_quality(png_bytes)} "
+            "This mode does not detect caries, lesions, or any other disease. "
+            "Clinical review is required."
+        )
+
+
+def describe_image_quality(png_bytes: bytes) -> str:
+    """Calculate a preview-derived display statistic, independent of the detector.
+
+    NOT a calibrated image adequacy metric, model accuracy score, or diagnosis.
+    Kept as text in CdssAnalysis.summary to preserve the existing DB/API schema.
+    """
+    with Image.open(io.BytesIO(png_bytes)) as image:
+        gray = image.convert("L")
+        deviation = ImageStat.Stat(gray).stddev[0]
+        width, height = gray.size
+    # Display-only scaling; 64 is NOT a validated clinical cutoff.
+    contrast_score = round(min(100.0, deviation / 64.0 * 100.0))
+    return (
+        f"Preview {width}x{height} px, "
+        f"grayscale standard deviation {deviation:.1f}/255, "
+        f"visual contrast heuristic {contrast_score}/100."
+    )
+
+
 class MockAnalyzer(Analyzer):
-    """Placeholder so the full pipeline can be tested before a model is trained."""
-    version = "mock-0.1"
+    """Synthetic findings for an explicitly opted-in classroom demo ONLY."""
+    version = "DEMO-SYNTHETIC-0.1"
 
     def analyze(self, png_bytes: bytes) -> List[Finding]:
         w, h = Image.open(io.BytesIO(png_bytes)).size
@@ -108,16 +146,90 @@ class YoloAnalyzer(Analyzer):
         return findings
 
 
+def get_cdss_mode() -> str:
+    """Selected engine: quality (default), demo (synthetic), or yolo (real weights)."""
+    mode = os.getenv("CDSS_MODE", "quality").strip().lower()
+    if mode not in {"quality", "demo", "yolo"}:
+        raise ValueError("CDSS_MODE must be quality, demo, or yolo")
+    return mode
+
+
+def _weights_path() -> Path:
+    configured = os.getenv("CDSS_WEIGHTS_PATH", "").strip()
+    return Path(configured).expanduser() if configured else (Path(__file__).resolve().parents[2] / "ml_models" / "dental.pt")
+
+
+def describe_cdss_approach() -> dict:
+    """Public documentation metadata for the current CDSS configuration."""
+    mode = get_cdss_mode()
+    return {
+        "mode": mode,
+        "clinical_detection_enabled": mode == "yolo" and _weights_path().is_file(),
+        "weights_available": _weights_path().is_file(),
+        "input": "Stored study preview as an 8-bit PNG; original uploads may be DICOM, PNG or JPEG.",
+        "output": "Stored analysis summary always includes preview quality statistics; YOLO mode also returns candidate findings. Review required.",
+        "interpretation": (
+            "quality = technical contrast only, no pathology detection; "
+            "demo = fabricated training examples, NEVER patient evidence (plus quality stats); "
+            "yolo = candidate detections plus independent technical contrast stats; "
+            "neither output is clinically validated by this project."
+        ),
+        "limitations": [
+            "Not approved or validated for clinical use.",
+            "Image preview and conversion may remove original DICOM precision.",
+            "Confidence is not a calibrated probability or disease severity.",
+            "Potential false positives and false negatives; clinician review is mandatory.",
+        ],
+        "documentation": "docs/CDSS_MEMBER1_APPROACH.md",
+    }
+
+
 @lru_cache(maxsize=1)
 def get_analyzer() -> Analyzer:
-    """Loaded once and reused. Uses YOLO if weights exist, otherwise the mock."""
-    weights = Path(__file__).resolve().parents[2] / "ml_models" / "dental.pt"
-    return YoloAnalyzer(str(weights)) if weights.exists() else MockAnalyzer()
+    """Fail closed: no diagnostic inference unless a specific model is selected."""
+    mode = get_cdss_mode()
+    if mode == "quality":
+        return QualityOnlyAnalyzer()
+    if mode == "demo":
+        return MockAnalyzer()
+    weights = _weights_path()
+    if not weights.is_file():
+        raise FileNotFoundError(
+            "CDSS_MODE=yolo requires a local trained weights file; "
+            "configure CDSS_WEIGHTS_PATH before running analysis"
+        )
+    return YoloAnalyzer(str(weights))
 
 
 def run_cdss(png_bytes: bytes):
+    """Run configured findings analysis PLUS independent preview quality statistics.
+
+    Returns the existing (model_version, summary, findings) tuple; analysis and
+    metrics are persisted together in CdssAnalysis.summary, so no DB/API change.
+    """
     analyzer = get_analyzer()
+    if isinstance(analyzer, QualityOnlyAnalyzer):
+        analyzer.analyze(png_bytes)
+        return analyzer.version, analyzer.describe(png_bytes), []
+
+    # The same stored preview is used for the detector and technical contrast.
+    # Quality measurements are NOT a clinical diagnosis or model performance.
+    quality_summary = describe_image_quality(png_bytes)
     findings = [apply_rules(f) for f in analyzer.analyze(png_bytes)]
-    summary = (f"{len(findings)} finding(s) detected. AI output is decision support only "
-               f"and must be confirmed by a dentist.")
+    if isinstance(analyzer, MockAnalyzer):
+        summary = (
+            "DEMO ONLY — ALL FINDINGS ARE SYNTHETIC AND ARE NOT DERIVED FROM THE SCAN. "
+            "Never use these examples in a patient decision, diagnosis or treatment."
+        )
+    else:
+        summary = (
+            f"{len(findings)} candidate detection(s) from configured YOLO weights. "
+            "Unvalidated decision-support prototype; results require independent clinician review. "
+            "Confidence scores are not calibrated probabilities or clinical severity."
+        )
+    summary += (
+        "\nIMAGE QUALITY METRICS (TECHNICAL ONLY): "
+        + quality_summary
+        + " Contrast is not disease probability or a clinical quality rating."
+    )
     return analyzer.version, summary, [asdict(f) for f in findings]

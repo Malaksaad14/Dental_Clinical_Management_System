@@ -16,7 +16,7 @@ from app.models.imaging import ImagingAnnotation, ImagingSnapshot, ImagingVolume
 from app.schemas.imaging import (AnalysisOut, AnnotationIn, AnnotationOut, FindingOut, FindingReview,
                                  PixelMetaOut, ServiceOption, SnapshotOut, StudyOut, ToPlanIn,
                                  VolumeMetaOut)
-from app.services.cdss_engine import run_cdss
+from app.services.cdss_engine import run_cdss, describe_cdss_approach
 from app.services.dicom_service import PixelData, process_series, process_upload, read_pixels
 
 router = APIRouter(tags=["Imaging & CDSS"])
@@ -298,6 +298,12 @@ def snapshot_image(snapshot_id: int, user: Clinician, db: DB):
 
 
 # ---------------- CDSS ----------------
+@router.get("/cdss/approach", summary="Member 1: CDSS approach and limitations")
+def cdss_approach(user: Clinician):
+    """Read-only description of the analysis configuration. Requires clinical access."""
+    return describe_cdss_approach()
+
+
 @router.post("/cdss/studies/{study_id}/analyze", response_model=AnalysisOut, status_code=201)
 def analyze_study(study_id: int, user: Clinician, db: DB):
     study = _get_study(db, user, study_id)

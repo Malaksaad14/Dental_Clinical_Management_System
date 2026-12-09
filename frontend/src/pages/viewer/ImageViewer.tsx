@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react'
+import '../imagingWorkspace.css'
 import { api, messageFromError } from '../../api/client'
 import { applyFilters, applyWindow, hasFilters, NO_FILTERS, type FilterSettings } from './imageFilters'
 import { fetchPixelImage, type PixelImage } from './pixelApi'
@@ -45,10 +46,61 @@ const SHAPE_TOOLS: ShapeKind[] = ['length', 'rect', 'ellipse', 'arrow']
 const COLORS: Record<string, string> = { length: '#facc15', rect: '#22d3ee', ellipse: '#a78bfa', arrow: '#f472b6', text: '#ffffff' }
 
 const btn = (active = false): CSSProperties => ({
-  padding: '4px 10px', borderRadius: 6, cursor: 'pointer', fontSize: 13,
-  border: `1px solid ${active ? '#0f766e' : '#cbd5e1'}`,
-  background: active ? '#0f766e' : '#fff', color: active ? '#fff' : '#0f172a',
+  padding: '7px 10px', borderRadius: 7, cursor: 'pointer', fontSize: 12,
+  border: `1px solid ${active ? '#0f9086' : '#d9e7eb'}`,
+  background: active ? '#0f9086' : '#fff', color: active ? '#fff' : '#355667',
 })
+
+
+const TOOL_META: Record<Tool, { label: string; hint: string }> = {
+  wl: { label: 'Window / level', hint: 'Drag on the image to adjust brightness and contrast.' },
+  pan: { label: 'Pan', hint: 'Drag the image to reposition it inside the viewport.' },
+  zoom: { label: 'Zoom', hint: 'Drag vertically or use the mouse wheel to zoom in and out.' },
+  select: { label: 'Select finding', hint: 'Click a highlighted overlay to focus that finding.' },
+  length: { label: 'Measure', hint: 'Draw a measurement line directly over the image.' },
+  rect: { label: 'Rectangle', hint: 'Draw a rectangular annotation around an area of interest.' },
+  ellipse: { label: 'Ellipse', hint: 'Draw an elliptical annotation around an area of interest.' },
+  arrow: { label: 'Arrow', hint: 'Place an arrow to point at a notable structure.' },
+  text: { label: 'Text', hint: 'Click the image and type a short text annotation.' },
+}
+
+function ViewerIcon({ name }: { name: string }) {
+  const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+  switch (name) {
+    case 'wl':
+      return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V5" {...common} /><path d="M19 19V5" {...common} /><path d="M9 17V7" {...common} /><path d="M15 15V9" {...common} /></svg>
+    case 'pan':
+      return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18" {...common} /><path d="m12 3-2 2m2-2 2 2m0 14-2 2m2-2 2 2M3 12l2-2m-2 2 2 2m14 0 2-2m-2 2 2 2" {...common} /></svg>
+    case 'zoom':
+      return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="5.5" {...common} /><path d="M14.5 14.5 20 20" {...common} /><path d="M10 7.5v5M7.5 10h5" {...common} /></svg>
+    case 'select':
+      return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6M4 4v6M20 4h-6M20 4v6M4 20h6M4 20v-6M20 20h-6M20 20v-6" {...common} /></svg>
+    case 'length':
+      return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18 19 6" {...common} /><path d="m5 15-2 3 3 2M16 5l3-2 2 3" {...common} /></svg>
+    case 'rect':
+      return <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="6" width="14" height="12" rx="1.5" {...common} /></svg>
+    case 'ellipse':
+      return <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="7" ry="5" {...common} /></svg>
+    case 'arrow':
+      return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17 18 7" {...common} /><path d="M12 7h6v6" {...common} /></svg>
+    case 'text':
+      return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M12 6v12" {...common} /><path d="M9 18h6" {...common} /></svg>
+    case 'rotateLeft':
+      return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7H4V3" {...common} /><path d="M5 8a8 8 0 1 1-1 8" {...common} /></svg>
+    case 'rotateRight':
+      return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7h4V3" {...common} /><path d="M19 8a8 8 0 1 0 1 8" {...common} /></svg>
+    case 'flipH':
+      return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16" {...common} /><path d="M9 7 5 12l4 5V7Zm6 0v10l4-5-4-5Z" {...common} /></svg>
+    case 'flipV':
+      return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" {...common} /><path d="m7 9 5-4 5 4H7Zm0 6h10l-5 4-5-4Z" {...common} /></svg>
+    case 'invert':
+      return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18V3Z" {...common} /><path d="M12 3a9 9 0 0 1 0 18" {...common} /></svg>
+    case 'reset':
+      return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2-4.9" {...common} /><path d="M5 4v4h4" {...common} /></svg>
+    default:
+      return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" {...common} /></svg>
+  }
+}
 
 function drawLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, color: string) {
   ctx.font = '13px sans-serif'
@@ -406,48 +458,106 @@ export default function ImageViewer({
     </label>
   )
 
-  const toolBtn = (t: Tool, label: string) => (
-    <button key={t} type="button" style={btn(tool === t)} onClick={() => { setTool(t); setTextPos(null) }}>{label}</button>
+  const toolBtn = (t: Tool) => (
+    <button
+      key={t}
+      type="button"
+      className={`dc-icon-tool ${tool === t ? 'is-active' : ''}`}
+      title={TOOL_META[t].label}
+      aria-label={TOOL_META[t].label}
+      onClick={() => { setTool(t); setTextPos(null) }}
+    >
+      <ViewerIcon name={t} />
+      <span className="dc-sr-only">{TOOL_META[t].label}</span>
+    </button>
   )
 
+  const actionBtn = (name: string, label: string, active = false, onClick: () => void) => (
+    <button
+      type="button"
+      className={`dc-icon-tool ${active ? 'is-active' : ''}`}
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+    >
+      <ViewerIcon name={name} />
+      <span className="dc-sr-only">{label}</span>
+    </button>
+  )
+
+  const currentTool = TOOL_META[tool]
+
   return <div>
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-      {toolBtn('wl', 'Window/Level')}{toolBtn('pan', 'Pan')}{toolBtn('zoom', 'Zoom')}
-      {overlays.length > 0 && toolBtn('select', 'Select finding')}
-      {canAnnotate && <>
-        {toolBtn('length', 'Measure')}{toolBtn('rect', 'Rectangle')}{toolBtn('ellipse', 'Ellipse')}
-        {toolBtn('arrow', 'Arrow')}{toolBtn('text', 'Text')}
-      </>}
-      <span style={{ width: 8 }} />
-      <button type="button" style={btn()} onClick={() => updateView({ ...view, rotation: (view.rotation + 270) % 360 })}>Rotate left</button>
-      <button type="button" style={btn()} onClick={() => updateView({ ...view, rotation: (view.rotation + 90) % 360 })}>Rotate right</button>
-      <button type="button" style={btn(view.flipH)} onClick={() => updateView({ ...view, flipH: !view.flipH })}>Flip H</button>
-      <button type="button" style={btn(view.flipV)} onClick={() => updateView({ ...view, flipV: !view.flipV })}>Flip V</button>
-      <button type="button" style={btn(invert)} onClick={() => setInvert(!invert)}>Invert</button>
-      <button type="button" style={btn()} onClick={() => updateView(DEFAULT_VIEW)}>Reset view</button>
+    <div className="dc-viewer-workspace">
+      <aside className="dc-control-rail" aria-label="Viewer controls">
+        <div className="dc-control-card">
+          <div className="dc-control-group">
+            <div className="dc-control-group-title">Navigate</div>
+            <div className="dc-icon-grid">{toolBtn('wl')}{toolBtn('pan')}{toolBtn('zoom')}{overlays.length > 0 && toolBtn('select')}</div>
+          </div>
+          {canAnnotate && <div className="dc-control-group">
+            <div className="dc-control-group-title">Annotate</div>
+            <div className="dc-icon-grid">{toolBtn('length')}{toolBtn('rect')}{toolBtn('ellipse')}{toolBtn('arrow')}{toolBtn('text')}</div>
+          </div>}
+          <div className="dc-control-group">
+            <div className="dc-control-group-title">View</div>
+            <div className="dc-icon-grid">
+              {actionBtn('rotateLeft', 'Rotate left', false, () => updateView({ ...view, rotation: (view.rotation + 270) % 360 }))}
+              {actionBtn('rotateRight', 'Rotate right', false, () => updateView({ ...view, rotation: (view.rotation + 90) % 360 }))}
+              {actionBtn('flipH', 'Flip horizontal', view.flipH, () => updateView({ ...view, flipH: !view.flipH }))}
+              {actionBtn('flipV', 'Flip vertical', view.flipV, () => updateView({ ...view, flipV: !view.flipV }))}
+              {actionBtn('invert', 'Invert colors', invert, () => setInvert(!invert))}
+              {actionBtn('reset', 'Reset view', false, () => updateView(DEFAULT_VIEW))}
+            </div>
+          </div>
+        </div>
+
+        <div className="dc-active-tool-card">
+          <div className="dc-active-tool-top">
+            <span className="dc-active-tool-icon"><ViewerIcon name={tool} /></span>
+            <div>
+              <small>Current tool</small>
+              <strong>{currentTool.label}</strong>
+            </div>
+          </div>
+          <p>{currentTool.hint}</p>
+        </div>
+      </aside>
+
+      <div className="dc-stage-column">
+        <div ref={wrapRef} className="dc-canvas-stage" style={{ height }}>
+          <span className="dc-canvas-label">DICOM VIEWER <span>•</span> GRAYSCALE</span>
+          <div className="dc-stage-chip-row">
+            <span className="dc-stage-chip">Wheel = zoom</span>
+            <span className="dc-stage-chip">Drag = interact</span>
+          </div>
+          {!pix && !error && <p style={{ color: '#fff', padding: 24 }}>Loading image...</p>}
+          <canvas ref={canvasRef} width={size.w} height={size.h}
+            style={{ display: 'block', touchAction: 'none', cursor: tool === 'pan' ? 'grab' : tool === 'select' ? 'pointer' : 'crosshair' }}
+            onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
+            onPointerLeave={() => setCursor('')} />
+          {textPos && <input autoFocus value={textPos.value} placeholder="Type text, press Enter"
+            onChange={(e) => setTextPos({ ...textPos, value: e.target.value })}
+            onKeyDown={(e) => { if (e.key === 'Enter') void submitText(); if (e.key === 'Escape') setTextPos(null) }}
+            onBlur={() => void submitText()}
+            style={{ position: 'absolute', left: textPos.sx, top: textPos.sy - 14, width: 200, padding: '2px 6px' }} />}
+        </div>
+
+        <div className="dc-stage-footer">
+          <div className="dc-canvas-meta">
+            {meta ? `${meta.width} x ${meta.height} px` : ''} {meta?.modality ? `· ${meta.modality}` : ''} · zoom {Math.round(view.zoom * 100)}%
+            · window {Math.round(wc)} / {Math.round(ww)} {cursor ? `· ${cursor}` : ''} {busy ? '· applying filters...' : ''}
+            {!spacing && meta ? ' · no pixel spacing, measurements are in pixels' : ''}
+          </div>
+        </div>
+      </div>
     </div>
 
-    <div ref={wrapRef} style={{ position: 'relative', background: '#000', borderRadius: 8, overflow: 'hidden', height }}>
-      {!pix && !error && <p style={{ color: '#fff', padding: 24 }}>Loading image...</p>}
-      <canvas ref={canvasRef} width={size.w} height={size.h}
-        style={{ display: 'block', touchAction: 'none', cursor: tool === 'pan' ? 'grab' : tool === 'select' ? 'pointer' : 'crosshair' }}
-        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
-        onPointerLeave={() => setCursor('')} />
-      {textPos && <input autoFocus value={textPos.value} placeholder="Type text, press Enter"
-        onChange={(e) => setTextPos({ ...textPos, value: e.target.value })}
-        onKeyDown={(e) => { if (e.key === 'Enter') void submitText(); if (e.key === 'Escape') setTextPos(null) }}
-        onBlur={() => void submitText()}
-        style={{ position: 'absolute', left: textPos.sx, top: textPos.sy - 14, width: 200, padding: '2px 6px' }} />}
-    </div>
-
-    <p style={{ fontSize: 12, opacity: 0.75, margin: '6px 0' }}>
-      {meta ? `${meta.width} x ${meta.height} px` : ''} {meta?.modality ? `· ${meta.modality}` : ''} · zoom {Math.round(view.zoom * 100)}%
-      · window {Math.round(wc)} / {Math.round(ww)} {cursor ? `· ${cursor}` : ''} {busy ? '· applying filters...' : ''}
-      {!spacing && meta ? ' · no pixel spacing, measurements are in pixels' : ''}
-    </p>
     {error && <p className="error" role="alert">{error}</p>}
 
-    {meta && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginBottom: 8 }}>
+    <details className="dc-adjustment-panel">
+      <summary>Image adjustments <span>Window presets, level, width & filters</span></summary>
+      {meta && <div className="dc-adjustments-row">
       <span style={{ fontSize: 12 }}>Window presets:</span>
       {presets.map((p) => <button key={p.name} type="button" style={btn()} onClick={() => { setWc(p.c); setWw(p.w) }}>{p.name}</button>)}
       <label style={{ fontSize: 12 }}>Level
@@ -458,14 +568,16 @@ export default function ImageViewer({
       </label>
     </div>}
 
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', marginBottom: 8 }}>
+    <div className="dc-adjustments-row">
       <span style={{ fontSize: 12 }}>Filters:</span>
       {slider('Sharpen', 'sharpen')}{slider('Smooth', 'smooth')}{slider('Noise reduction', 'denoise')}
       <button type="button" style={btn()} onClick={() => setFilters(NO_FILTERS)}>Clear filters</button>
     </div>
+    </details>
 
-    {canAnnotate && <div style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 10, marginTop: 8 }}>
-      <b style={{ fontSize: 14 }}>Annotations, measurements and notes</b>
+    {canAnnotate && <details className="dc-annotations-panel">
+      <summary>Annotations, measurements & saved image <span>{anns.length} saved</span></summary>
+      <div className="dc-annotations-body">
       {anns.length === 0 && <p style={{ fontSize: 13, opacity: 0.7 }}>Nothing yet. Pick a tool and draw on the image, or write a note below.</p>}
       {anns.map((a) => <div key={a.id} onClick={() => setSelectedAnn(a.id)} style={{
         display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13, padding: '4px 6px', marginTop: 4,
@@ -484,6 +596,7 @@ export default function ImageViewer({
         <button type="button" style={btn(true)} onClick={() => void saveSnapshot()}>Save annotated image to patient record</button>
       </div>
       {message && <p className="success" role="status" style={{ fontSize: 13 }}>{message}</p>}
-    </div>}
+      </div>
+    </details>}
   </div>
 }
