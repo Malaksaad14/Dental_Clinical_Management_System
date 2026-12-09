@@ -314,7 +314,9 @@ def process_hl7_message(
         handler = _appointment_handler or _default_appointment_handler
         try:
             parsed = handler(header, raw_message, db)
-            msg = f"Appointment {parsed.get('appointment_ref', '')} ({header.canonical_type}) accepted for Patient #{parsed.get('patient_id')}."
+            msg = parsed.get("ack_text") or (
+                f"Appointment {parsed.get('appointment_ref', '')} ({header.canonical_type}) accepted for Patient #{parsed.get('patient_id')}."
+            )
             return HL7CommunicationResult(
                 status="accepted",
                 ack_code="AA",

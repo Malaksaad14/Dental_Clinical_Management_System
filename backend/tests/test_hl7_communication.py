@@ -125,6 +125,9 @@ def test_patient_mismatch_or_missing_returns_ae_ack(env):
 
 def test_appointment_siu_s12_validated_and_custom_hook_supported(env):
     client, ids = env
+    # app.main registers Member 4's EMR-writing handler; this test covers the built-in
+    # validate-only fallback plus the hook, so start from "no handler registered".
+    register_appointment_handler(None)
     headers = _auth(client, "admin@test.com")
     examples = client.get("/hl7/communication/examples", headers=headers)
     assert examples.status_code == 200

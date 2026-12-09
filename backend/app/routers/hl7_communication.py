@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.deps import allow_roles
 from app.db.database import get_db
 from app.models import Patient, Staff, User
+from app.services.hl7_appointment_exchange import build_appointment_samples
 from app.services.hl7_communication import (
     HL7CommunicationResult,
     get_message_examples,
@@ -55,4 +56,9 @@ def hl7_examples(db: Annotated[Session, Depends(get_db)]):
     dentist_id = db.scalar(
         select(Staff.id).where(Staff.staff_type == "dentist").order_by(Staff.id).limit(1)
     ) or 1
-    return get_message_examples(patient_id=patient_id, dentist_id=dentist_id)
+    data = get_message_examples(patient_id=patient_id, dentist_id=dentist_id)
+    # Replace the static appointment sample with one built from real EMR data and a free slot.
+    samples = build_appointment_samples(db)
+    if samples["ready"]:
+        data["examples"]["appointment_siu_s12"] = samples["examples"]["siu_s12_book"]
+    return data
