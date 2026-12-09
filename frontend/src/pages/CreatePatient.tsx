@@ -22,7 +22,7 @@ export default function CreatePatient() {
     finally { setBusy(false) }
   }
 
-  return <div className="panel"><div className="page-heading"><h1>Create Patient Account</h1><p>Reception and authorized staff create patient accounts. Patients cannot self-register.</p></div>
+  return <div className="panel"><div className="page-heading"><h1>Create Patient Account</h1></div>
     <form className="form-grid" onSubmit={submit}>
       {([
         ['first_name','First name','text'], ['last_name','Last name','text'], ['email','Email','email'],

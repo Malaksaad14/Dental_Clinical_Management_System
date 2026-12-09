@@ -24,10 +24,10 @@ export default function CreateStaff() {
     finally {setBusy(false)}
   }
 
-  return <div className="panel"><div className="page-heading"><h1>Create Staff Account</h1><p>Administrator only. A staff account always receives the clinical_staff role and the selected staff_type.</p></div>
+  return <div className="panel"><div className="page-heading"><h1>Create Staff Account</h1></div>
     <form className="form-grid" onSubmit={submit}>
       {([['first_name','First name'],['last_name','Last name'],['email','Email'],['password','Initial password'],['phone','Phone'],['specialization','Specialization'],['license_number','License number']] as [keyof typeof data,string][]).map(([field,label]) => <label key={field}>{label}<input type={field==='email'?'email':field==='password'?'password':'text'} value={data[field]} onChange={e=>update(field,e.target.value)} required={['email','password','first_name','last_name'].includes(field)} minLength={field==='password'?8:undefined}/></label>)}
-      <label>Staff type<select value={data.staff_type} onChange={e=>update('staff_type',e.target.value)}><option value="receptionist">Receptionist</option><option value="dentist">Dentist</option><option value="radiologist">Radiologist</option><option value="assistant">Assistant</option></select></label>
+      <label>Staff type<select style={{ minHeight: 44 }} value={data.staff_type} onChange={e=>update('staff_type',e.target.value)}><option value="receptionist">Receptionist</option><option value="dentist">Dentist</option><option value="radiologist">Radiologist</option><option value="assistant">Assistant</option></select></label>
       {error&&<p role="alert" className="error span-all">{error}</p>}{success&&<p role="status" className="success span-all">{success}</p>}
       <button className="primary span-all" disabled={busy}>{busy?'Creating...':'Create staff account'}</button>
     </form>
