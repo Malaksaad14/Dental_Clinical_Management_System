@@ -26,6 +26,7 @@ from app.routers import (
     treatment_plans,
     prescriptions,
     imaging,
+    icd10,
 )
 
 
@@ -69,6 +70,7 @@ app.include_router(dental_records.router, prefix="/api/v1")
 app.include_router(treatment_plans.router, prefix="/api/v1")
 app.include_router(prescriptions.router, prefix="/api/v1")
 app.include_router(billing.router, prefix="/api/v1")
+app.include_router(icd10.router, prefix="/api/v1")
 
 @app.get("/")
 def root():

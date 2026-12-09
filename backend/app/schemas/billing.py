@@ -44,6 +44,7 @@ class InvoiceItemOut(BaseModel):
     description: str
     tooth_number: Optional[int]
     icd10_code: Optional[str]
+    icd10_description: Optional[str] = None
     quantity: int
     unit_price: Decimal
     line_total: Decimal
