@@ -9,6 +9,12 @@ type Summary = {
   completed_by_day: Record<string, number>
 }
 
+type IcdRow = {
+  code: string; description: string | null; invoice_lines: number; invoices: number
+  billed_total: string; diagnoses: number
+}
+type IcdReport = { rows: IcdRow[]; uncoded_lines: number; total_lines: number }
+
 const labels: Record<string, string> = {
   completed: 'Completed', scheduled: 'Scheduled', cancelled: 'Cancelled', no_show: 'No-show',
 }
@@ -22,7 +28,7 @@ function ReportBars({ rows }: { rows: [string, number][] }) {
     </span><strong>{count}</strong></li>)}</ul>
 }
 
-function downloadReport(summary: Summary, start: string, end: string) {
+function downloadReport(summary: Summary, icd: IcdReport | null, start: string, end: string) {
   const rows = [
     ['From', 'To', 'Metric', 'Day', 'Value', 'Unit'],
     [start, end, 'New patients', '', summary.new_patients, 'patients'],
@@ -31,6 +37,12 @@ function downloadReport(summary: Summary, start: string, end: string) {
       [start, end, labels[status] ?? status, '', count, 'appointments']),
     ...Object.entries(summary.completed_by_day).sort().map(([day, count]) =>
       [start, end, 'Completed by day', day, count, 'appointments']),
+    ...(icd?.rows ?? []).flatMap(r => [
+      [start, end, `ICD-10 ${r.code} billed`, r.description ?? '', r.billed_total, 'EGP'],
+      [start, end, `ICD-10 ${r.code} invoice lines`, r.description ?? '', r.invoice_lines, 'lines'],
+      [start, end, `ICD-10 ${r.code} diagnoses`, r.description ?? '', r.diagnoses, 'notes'],
+    ]),
+    ...(icd ? [[start, end, 'Invoice lines without ICD-10', '', icd.uncoded_lines, 'lines']] : []),
   ]
   const csv = rows.map(row => row.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(',')).join('\r\n')
   const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }))
@@ -51,14 +63,20 @@ export default function Reports() {
   const [end, setEnd] = useState(today)
   const [result, setResult] = useState<{ start: string; end: string; data: Summary } | null>(null)
   const summary = result?.start === start && result.end === end ? result.data : null
+  const [icdResult, setIcdResult] = useState<{ start: string; end: string; data: IcdReport } | null>(null)
+  const icd = icdResult?.start === start && icdResult.end === end ? icdResult.data : null
   const [error, setError] = useState('')
   const valid = Boolean(start && end && start <= end)
 
   useEffect(() => {
     const controller = new AbortController()
     setResult(null)
+    setIcdResult(null)
     setError('')
     if (valid) {
+      api.get<IcdReport>('/reports/icd10', { params: { start, end }, signal: controller.signal })
+        .then(({ data }) => { if (!controller.signal.aborted) setIcdResult({ start, end, data }) })
+        .catch(err => { if (!controller.signal.aborted) setError(messageFromError(err)) })
       api.get<Summary>('/reports/summary', { params: { start, end }, signal: controller.signal })
         .then(({ data }) => { if (!controller.signal.aborted) setResult({ start, end, data }) })
         .catch(err => { if (!controller.signal.aborted) setError(messageFromError(err)) })
@@ -71,7 +89,7 @@ export default function Reports() {
   return <section className="panel">
     <div className="page-heading"><h1>Reports and statistics</h1>
       <button className="primary" disabled={!valid || !summary}
-        onClick={() => summary && downloadReport(summary, start, end)}>Download report (CSV)</button></div>
+        onClick={() => summary && downloadReport(summary, icd, start, end)}>Download report (CSV)</button></div>
     <div className="form-grid">
       <label>From<input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
       <label>To<input type="date" value={end} onChange={e => setEnd(e.target.value)} /></label>
@@ -90,6 +108,16 @@ export default function Reports() {
       <h2 className="section-heading">Completed appointments by day</h2>
       {days.length === 0 ? <p className="hint">No appointments in this period.</p> :
         <ReportBars rows={days.sort()} />}
+      <h2 className="section-heading">Billing by ICD-10 diagnosis code</h2>
+      {!icd ? <p role="status">Loading ICD-10 report…</p> : icd.rows.length === 0 ?
+        <p className="hint">No ICD-10 coded invoice lines or diagnoses in this period.</p> : <>
+        <table>
+          <thead><tr><th>Code</th><th>Description</th><th>Invoice lines</th><th>Invoices</th><th>Billed</th><th>Diagnoses</th></tr></thead>
+          <tbody>{icd.rows.map(r => <tr key={r.code}>
+            <td>{r.code}</td><td>{r.description ?? '-'}</td><td>{r.invoice_lines}</td><td>{r.invoices}</td>
+            <td>{money.format(Number(r.billed_total))}</td><td>{r.diagnoses}</td></tr>)}</tbody>
+        </table>
+        <p className="hint">{icd.uncoded_lines} of {icd.total_lines} invoice lines have no ICD-10 code.</p></>}
     </>}
   </section>
 }

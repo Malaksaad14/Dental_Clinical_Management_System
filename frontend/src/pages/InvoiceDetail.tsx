@@ -98,12 +98,13 @@ export default function InvoiceDetail() {
           <h2 className="section-heading">Items</h2>
           <table>
             <thead>
-              <tr><th>Description</th><th>Qty</th><th>Unit price</th><th>Line total</th></tr>
+              <tr><th>Description</th><th>ICD-10</th><th>Qty</th><th>Unit price</th><th>Line total</th></tr>
             </thead>
             <tbody>
               {invoice.items.map((item) => (
                 <tr key={item.id}>
                   <td>{item.description}</td>
+                  <td title={item.icd10_description ?? undefined}>{item.icd10_code ?? '-'}</td>
                   <td>{item.quantity}</td>
                   <td>{money(item.unit_price)}</td>
                   <td>{money(item.line_total)}</td>

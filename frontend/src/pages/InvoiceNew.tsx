@@ -6,7 +6,8 @@ import type { Invoice } from '../types'
 
 type PatientOption = { id: number; first_name: string; last_name: string }
 type ServiceOption = { id: number; name: string; price: string }
-type ItemRow = { service_id: string; quantity: string }
+type IcdOption = { id: number; code: string; description: string }
+type ItemRow = { service_id: string; quantity: string; icd10_code: string }
 
 export default function InvoiceNew() {
   const { user } = useAuth()
@@ -14,9 +15,10 @@ export default function InvoiceNew() {
   const root = user?.role === 'admin' ? '/admin' : '/staff'
   const [patients, setPatients] = useState<PatientOption[]>([])
   const [services, setServices] = useState<ServiceOption[]>([])
+  const [icdCodes, setIcdCodes] = useState<IcdOption[]>([])
   const [patientId, setPatientId] = useState('')
   const [search, setSearch] = useState('')
-  const [items, setItems] = useState<ItemRow[]>([{ service_id: '', quantity: '1' }])
+  const [items, setItems] = useState<ItemRow[]>([{ service_id: '', quantity: '1', icd10_code: '' }])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -24,10 +26,12 @@ export default function InvoiceNew() {
     Promise.all([
       api.get<PatientOption[]>('/patients'),
       api.get<ServiceOption[]>('/catalog/services'),
+      api.get<IcdOption[]>('/api/v1/icd10', { params: { limit: 500 } }),
     ])
-      .then(([p, s]) => {
+      .then(([p, s, icd]) => {
         setPatients(p.data)
         setServices(s.data)
+        setIcdCodes(icd.data)
       })
       .catch((err) => setError(messageFromError(err)))
   }, [])
@@ -39,7 +43,7 @@ export default function InvoiceNew() {
   }
 
   function addItem() {
-    setItems([...items, { service_id: '', quantity: '1' }])
+    setItems([...items, { service_id: '', quantity: '1', icd10_code: '' }])
   }
 
   function removeItem(index: number) {
@@ -56,6 +60,7 @@ export default function InvoiceNew() {
         items: items.map((it) => ({
           service_id: Number(it.service_id),
           quantity: Number(it.quantity),
+          ...(it.icd10_code ? { icd10_code: it.icd10_code } : {}),
         })),
       })
       navigate(`${root}/billing/${res.data.id}`)
@@ -109,6 +114,18 @@ export default function InvoiceNew() {
                 onChange={(e) => updateItem(index, 'quantity', e.target.value)}
                 required
               />
+            </label>
+            <label>
+              Diagnosis (ICD-10, optional)
+              <select
+                value={item.icd10_code}
+                onChange={(e) => updateItem(index, 'icd10_code', e.target.value)}
+              >
+                <option value="">No diagnosis code</option>
+                {icdCodes.map((c) => (
+                  <option key={c.id} value={c.code}>{c.code} - {c.description}</option>
+                ))}
+              </select>
             </label>
             {items.length > 1 && (
               <button className="secondary" type="button" onClick={() => removeItem(index)}>
