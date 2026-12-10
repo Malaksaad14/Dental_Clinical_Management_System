@@ -26,8 +26,8 @@ from app.routers import (
     treatment_plans,
     prescriptions,
     imaging,
-    icd10,
-)
+    cdss_records,
+    icd10,)
 
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
@@ -37,17 +37,17 @@ app = FastAPI(
     version="2.0.0"
 )
 app.include_router(imaging.router, prefix="/api/v1")
+app.include_router(cdss_records.router, prefix="/api/v1")
 
 # HL7 appointment exchange (Member 4) plugs into the shared Communication Service.
 register_appointment_handler(handle_appointment_hl7)
-
 # CORS configuration
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+             allow_origins=[
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEven
 import { api, messageFromError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
+import CdssHistory from '../components/CdssHistory'
 import StudyViewer, { type Study } from './StudyViewer'
 import CompareView from './viewer/CompareView'
 
@@ -42,6 +43,7 @@ export default function Imaging() {
   const [snaps, setSnaps] = useState<Snapshot[]>([])
   const [error, setError] = useState('')
   const [uploading, setUploading] = useState(false)
+  const [historyKey, setHistoryKey] = useState(0)
 
   useEffect(() => {
     if (!isClinician) return
@@ -223,7 +225,7 @@ export default function Imaging() {
                   type="button"
                   key={s.id}
                   className={active?.id === s.id && !compare ? 'small primary' : 'small secondary'}
-                  onClick={() => { setActive(s); setCompare(false) }}
+                  onClick={() => { setActive(s); setCompare(false); setHistoryKey((k) => k + 1) }}
                 >
                   #{s.id} {s.region.toUpperCase()}{s.is_series ? ' (3D Series)' : ''} · {new Date(s.created_at).toLocaleDateString()}
                 </button>
@@ -242,7 +244,7 @@ export default function Imaging() {
             {compare && studies.length >= 2
               ? <CompareView studies={studies} canAnnotate={isClinician} onSnapshotSaved={loadSnapshots} />
               : active
-                ? <StudyViewer key={active.id} study={active} onSnapshotSaved={loadSnapshots} />
+                ?  <StudyViewer key={active.id} study={active} onSnapshotSaved={loadSnapshots} onAnalysisSaved={() => setHistoryKey((k) => k + 1)} />
                 : <p className="hint" style={{ margin: 0 }}>Select a study above to open the viewer and CDSS analysis.</p>}
           </>
         )}
@@ -256,6 +258,9 @@ export default function Imaging() {
           </div>
         </section>
       )}
+
+            {isClinician && patientId && <CdssHistory patientId={patientId} refreshKey={historyKey} />}
+      {!isClinician && <CdssHistory mode="patient" refreshKey={historyKey} />}
     </div>
   )
 }
