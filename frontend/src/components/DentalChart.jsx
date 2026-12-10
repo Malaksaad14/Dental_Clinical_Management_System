@@ -105,7 +105,7 @@ export default function DentalChart({ teethData = {}, onSaveRecord, onDeleteReco
         <div>
           <div className="flex items-center gap-2.5">
             <h2 className="text-lg font-bold text-slate-800">
-              🦷 Dental Anatomy Chart (Universal 1–32)
+              🦷 Dental Anatomy Chart
             </h2>
           </div>
         </div>

@@ -268,8 +268,15 @@ export default function History({ initialTab }: { initialTab?: 'chart' | 'plans'
     setError('')
     setSuccess('')
     try {
-      await api.put(`/history/patients/${patientId}/medical`, fields)
+      const payload = {
+        conditions: fields.conditions.trim() || data?.medical?.conditions || null,
+        allergies: fields.allergies.trim() || data?.medical?.allergies || null,
+        current_medications: fields.current_medications.trim() || data?.medical?.current_medications || null,
+        dental_history: fields.dental_history.trim() || data?.medical?.dental_history || null,
+      }
+      await api.put(`/history/patients/${patientId}/medical`, payload)
       setSuccess('Medical background saved.')
+      setTimeout(() => setSuccess(''), 3500)
       const r = await api.get<HistoryData>(`/history/patients/${patientId}`)
       setData(r.data)
       setFields(emptyHistory) // Clear input textareas after saving

@@ -20,6 +20,8 @@ export default function Hl7CommunicationHub() {
   const [message, setMessage] = useState('')
   const [expectedPatientId, setExpectedPatientId] = useState('')
   const [result, setResult] = useState<Hl7CommunicationResponse | null>(null)
+  const [showRawJson, setShowRawJson] = useState(false)
+  const [copiedAck, setCopiedAck] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -95,7 +97,7 @@ export default function Hl7CommunicationHub() {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
           <button
             type="button"
-            className="secondary"
+            className="small secondary"
             disabled={busy}
             onClick={() => fileInputRef.current?.click()}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
@@ -153,7 +155,7 @@ export default function Hl7CommunicationHub() {
           <div className="action-row" style={{ margin: 0 }}>
             <button
               type="button"
-              className="secondary"
+              className="small secondary"
               disabled={busy}
               onClick={() => {
                 setMessage('')
@@ -166,7 +168,7 @@ export default function Hl7CommunicationHub() {
             </button>
             <button
               type="button"
-              className="primary"
+              className="small primary"
               disabled={busy || !message.trim()}
               onClick={handleSend}
             >
@@ -197,31 +199,82 @@ export default function Hl7CommunicationHub() {
           Validation result and ACK appear here.
         </div>
       ) : badge && (
-        <section className="panel" style={{ padding: 20, background: '#f8fafc' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+        <section className="panel" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
             <span style={{ background: badge.bg, color: badge.fg, padding: '4px 12px', borderRadius: 999, fontWeight: 700, fontSize: 13 }}>
               {badge.label}
             </span>
-            <span><strong>Type:</strong> <code>{result.message_type}</code></span>
-            <span><strong>Workflow:</strong> <code>{result.workflow}</code></span>
-            <span><strong>Control ID:</strong> <code>{result.control_id}</code></span>
+            <span style={{ fontSize: 14, color: 'var(--ink)' }}>{result.summary}</span>
           </div>
 
-          <p><strong>Summary:</strong> {result.summary}</p>
-          {result.error && <p className="error"><strong>Detail:</strong> {result.error}</p>}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
+            <div style={{ background: '#f1f5f9', borderRadius: 10, padding: '10px 14px' }}>
+              <div className="hint" style={{ fontSize: 12, margin: 0 }}>Message type</div>
+              <div style={{ fontFamily: 'ui-monospace, monospace', fontWeight: 600, fontSize: 13.5, marginTop: 2 }}>{result.message_type}</div>
+            </div>
+            <div style={{ background: '#f1f5f9', borderRadius: 10, padding: '10px 14px' }}>
+              <div className="hint" style={{ fontSize: 12, margin: 0 }}>Workflow</div>
+              <div style={{ fontFamily: 'ui-monospace, monospace', fontWeight: 600, fontSize: 13.5, marginTop: 2 }}>{result.workflow}</div>
+            </div>
+            <div style={{ background: '#f1f5f9', borderRadius: 10, padding: '10px 14px' }}>
+              <div className="hint" style={{ fontSize: 12, margin: 0 }}>Control ID</div>
+              <div style={{ fontFamily: 'ui-monospace, monospace', fontWeight: 600, fontSize: 13.5, marginTop: 2 }}>{result.control_id}</div>
+            </div>
+          </div>
 
-          <h3 style={{ marginTop: 14 }}>HL7 Acknowledgment (ACK)</h3>
-          <pre style={{ background: '#0f172a', color: '#e2e8f0', padding: 12, borderRadius: 8, overflowX: 'auto', fontSize: 12 }}>
-            {result.ack.replace(/\r/g, '\n')}
-          </pre>
+          {result.error && <p className="error" style={{ margin: 0 }}><strong>Detail:</strong> {result.error}</p>}
+
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <h3 style={{ margin: 0, fontSize: 14, color: 'var(--ink)' }}>Acknowledgment (ACK)</h3>
+              <button
+                type="button"
+                className="small secondary"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(result.ack.replace(/\r/g, '\n'))
+                  setCopiedAck(true)
+                  setTimeout(() => setCopiedAck(false), 1800)
+                }}
+              >
+                {copiedAck ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <pre style={{ background: '#0f172a', color: '#e2e8f0', padding: 12, borderRadius: 8, overflowX: 'auto', fontSize: 12, margin: 0 }}>
+              {result.ack.replace(/\r/g, '\n')}
+            </pre>
+          </div>
 
           {result.parsed_data && (
-            <>
-              <h3 style={{ marginTop: 14 }}>Routed EMR Payload</h3>
-              <pre style={{ background: '#ffffff', border: '1px solid #cbd5e1', padding: 12, borderRadius: 8, overflowX: 'auto', fontSize: 12 }}>
-                {JSON.stringify(result.parsed_data, null, 2)}
-              </pre>
-            </>
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <h3 style={{ margin: 0, fontSize: 14, color: 'var(--ink)' }}>Routed to EMR</h3>
+                <button
+                  type="button"
+                  className="small secondary"
+                  onClick={() => setShowRawJson((v) => !v)}
+                >
+                  {showRawJson ? 'View formatted' : 'View raw JSON'}
+                </button>
+              </div>
+              {showRawJson ? (
+                <pre style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: 12, borderRadius: 8, overflowX: 'auto', fontSize: 12, margin: 0 }}>
+                  {JSON.stringify(result.parsed_data, null, 2)}
+                </pre>
+              ) : (
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: 10, padding: '12px 16px', display: 'grid', gridTemplateColumns: '160px 1fr', rowGap: 8, columnGap: 12, fontSize: 13.5 }}>
+                  {Object.entries(result.parsed_data).map(([k, v]) => (
+                    <div key={k} style={{ display: 'contents' }}>
+                      <span className="hint" style={{ margin: 0, textTransform: 'capitalize' }}>{k.replace(/_/g, ' ')}</span>
+                      <span style={{ color: 'var(--ink)', fontWeight: 500 }}>
+                        {Array.isArray(v)
+                          ? (v.length ? v.join(', ') : 'None')
+                          : (v === null || v === undefined || v === '' ? 'Not recorded' : String(v))}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
         </section>
       )}

@@ -8,6 +8,9 @@ type Summary = {
   last_name: string
   date_of_birth: string | null
   conditions: string | null
+  allergies?: string | null
+  current_medications?: string | null
+  dental_history?: string | null
 }
 
 export default function PatientExchange({ patientId }: { patientId: number }) {
@@ -92,7 +95,7 @@ export default function PatientExchange({ patientId }: { patientId: number }) {
       <div style={{ display: 'flex', gap: 20, borderBottom: '1px solid var(--line)' }}>
         <button
           type="button"
-          onClick={() => { setTab('send'); setError('') }}
+          onClick={() => { setTab('send'); setMessage(''); setSummary(null); setCommResult(null); setError('') }}
           style={{
             background: 'none',
             border: 'none',
@@ -107,7 +110,7 @@ export default function PatientExchange({ patientId }: { patientId: number }) {
         </button>
         <button
           type="button"
-          onClick={() => { setTab('receive'); setError('') }}
+          onClick={() => { setTab('receive'); setMessage(''); setSummary(null); setCommResult(null); setError('') }}
           style={{
             background: 'none',
             border: 'none',
@@ -127,7 +130,7 @@ export default function PatientExchange({ patientId }: { patientId: number }) {
         {tab === 'send' ? (
           <button
             type="button"
-            className="secondary"
+            className="small secondary"
             disabled={busy}
             onClick={() => exchange('export')}
           >
@@ -148,7 +151,7 @@ export default function PatientExchange({ patientId }: { patientId: number }) {
             />
             <button
               type="button"
-              className="secondary"
+              className="small secondary"
               disabled={busy}
               onClick={() => fileInputRef.current?.click()}
             >
@@ -173,15 +176,17 @@ export default function PatientExchange({ patientId }: { patientId: number }) {
       />
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 10 }}>
-        <button type="button" className="secondary" disabled={busy || !message.trim()} onClick={download}>
-          Download .hl7
-        </button>
+        {tab === 'send' && (
+          <button type="button" className="small secondary" disabled={busy || !message.trim()} onClick={download}>
+            Download .hl7
+          </button>
+        )}
         {tab === 'receive' && (
-          <button type="button" className="secondary" disabled={busy || !message.trim()} onClick={() => exchange('receive')}>
+          <button type="button" className="small secondary" disabled={busy || !message.trim()} onClick={() => exchange('receive')}>
             Receive for review
           </button>
         )}
-        <button type="button" className="primary" disabled={busy || !message.trim()} onClick={sendViaCommService}>
+        <button type="button" className="small primary" disabled={busy || !message.trim()} onClick={sendViaCommService}>
           Send via Communication Service
         </button>
       </div>
@@ -201,11 +206,44 @@ export default function PatientExchange({ patientId }: { patientId: number }) {
       )}
 
       {summary && (
-        <div role="status" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: 14 }}>
-          <h3 style={{ margin: '0 0 6px', fontSize: 14, color: 'var(--ink)' }}>Received patient summary</h3>
-          <p style={{ margin: '0 0 4px', fontSize: 13.5 }}><strong>{summary.first_name} {summary.last_name}</strong> · Patient #{summary.patient_id}</p>
-          <p style={{ margin: '0 0 4px', fontSize: 13, color: 'var(--muted)' }}>Date of birth: {summary.date_of_birth || 'Not recorded'}</p>
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>Recorded conditions: {summary.conditions || 'Not recorded'}</p>
+        <div role="status" className="panel" style={{ padding: 18 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+            <span style={{
+              width: 38,
+              height: 38,
+              borderRadius: '50%',
+              background: '#dcfce7',
+              color: '#166534',
+              display: 'inline-grid',
+              placeItems: 'center',
+              fontWeight: 700,
+              fontSize: 15,
+              flexShrink: 0,
+            }}>
+              {(summary.first_name?.[0] || 'P').toUpperCase()}
+            </span>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--ink)' }}>
+                {summary.first_name} {summary.last_name}
+              </div>
+              <div className="hint" style={{ fontSize: 12.5, margin: 0 }}>
+                Patient #{summary.patient_id} · Received for review
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', rowGap: 8, columnGap: 12, fontSize: 13.5 }}>
+            <span className="hint" style={{ margin: 0 }}>Date of birth</span>
+            <span style={{ color: 'var(--ink)' }}>{summary.date_of_birth || <em>Not recorded</em>}</span>
+            <span className="hint" style={{ margin: 0 }}>Conditions</span>
+            <span style={{ color: 'var(--ink)' }}>{summary.conditions || <em>Not recorded</em>}</span>
+            <span className="hint" style={{ margin: 0 }}>Allergies</span>
+            <span style={{ color: 'var(--ink)' }}>{summary.allergies || <em>Not recorded</em>}</span>
+            <span className="hint" style={{ margin: 0 }}>Current medications</span>
+            <span style={{ color: 'var(--ink)' }}>{summary.current_medications || <em>Not recorded</em>}</span>
+            <span className="hint" style={{ margin: 0 }}>Dental history</span>
+            <span style={{ color: 'var(--ink)' }}>{summary.dental_history || <em>Not recorded</em>}</span>
+          </div>
         </div>
       )}
     </div>

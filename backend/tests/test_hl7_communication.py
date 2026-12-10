@@ -68,7 +68,13 @@ def env():
         db.add_all([dentist, recep, patient, service])
         db.flush()
 
-        db.add(MedicalHistory(patient_id=patient.id, conditions="Mild hypertension"))
+        db.add(MedicalHistory(
+            patient_id=patient.id,
+            conditions="Mild hypertension",
+            allergies="Penicillin",
+            current_medications="Amlodipine 5mg",
+            dental_history="Previous root canal on #19",
+        ))
         db.commit()
         ids = {"patient_id": patient.id, "dentist_id": dentist.id}
 
@@ -193,3 +199,27 @@ def test_role_permissions_for_patient_and_receptionist(env):
     assert res.status_code == 200
     assert res.json()["ack_code"] == "AR"
     assert "permission" in res.json()["error"].lower()
+
+
+def test_patient_oru_r01_example_uses_real_db_and_all_four_fields(env):
+    client, ids = env
+    headers = _auth(client, "dentist@test.com")
+    examples = client.get("/hl7/communication/examples", headers=headers)
+    assert examples.status_code == 200
+    oru_sample = examples.json()["examples"]["patient_oru_r01"]
+    assert "AL1|1|DA|Penicillin" in oru_sample
+    assert "Mild hypertension" in oru_sample
+    assert "Amlodipine 5mg" in oru_sample
+    assert "Previous root canal on #19" in oru_sample
+
+    routed = client.post("/hl7/communication/send", headers=headers, json={"message": oru_sample})
+    assert routed.status_code == 200
+    body = routed.json()
+    assert body["ack_code"] == "AA"
+    parsed = body["parsed_data"]
+    assert parsed["patient_id"] == ids["patient_id"]
+    assert parsed["conditions"] == "Mild hypertension"
+    assert parsed["allergies"] == "Penicillin"
+    assert parsed["current_medications"] == "Amlodipine 5mg"
+    assert parsed["dental_history"] == "Previous root canal on #19"
+    assert parsed["changed_fields"] == []

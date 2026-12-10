@@ -150,7 +150,9 @@ def _handle_patient_workflow(
         )
     if load_patient_summary(db, summary.patient_id) is None:
         raise LookupError(f"Patient #{summary.patient_id} was not found in DentaCare EMR.")
-    return summary.model_dump(mode="json")
+    payload = summary.model_dump(mode="json")
+    payload["changed_fields"] = []
+    return payload
 
 
 def _default_appointment_handler(header: HL7Header, _raw_message: str, db: Session) -> dict[str, Any]:
