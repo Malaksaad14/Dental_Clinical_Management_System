@@ -27,7 +27,7 @@ from app.routers import (
     prescriptions,
     imaging,
     cdss_records,
-    icd10,
+    icd10,)
 
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
