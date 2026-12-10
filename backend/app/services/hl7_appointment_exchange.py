@@ -31,7 +31,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models import Appointment, Patient, Service, Staff
-from app.services.hl7_communication import HL7Header
+from app.services.hl7_communication import HL7Header, appointment_patient_id
 from app.services.hl7_patient_message import decode_text, encode_text
 
 CAIRO = ZoneInfo("Africa/Cairo")
@@ -66,20 +66,6 @@ def parse_hl7_timestamp(value: str, label: str) -> datetime:
         tz = timezone(sign * timedelta(hours=int(offset[1:3]), minutes=int(offset[3:5])))
         return naive.replace(tzinfo=tz).astimezone(UTC)
     return naive.replace(tzinfo=CAIRO).astimezone(UTC)
-
-
-def _patient_id(pid: list[str] | None) -> int:
-    raw = _field(pid, 3)
-    if not raw:
-        raise ValueError("PID-3 (Patient Identifier) is required for appointment exchange.")
-    parts = raw.split("^")
-    if not re.fullmatch(r"[1-9][0-9]{0,9}", parts[0]):
-        raise ValueError(f"Invalid patient identifier '{raw}' in PID-3.")
-    if (len(parts) > 3 and parts[3] and parts[3] != "DentaCare") or (
-        len(parts) > 4 and parts[4] and parts[4] != "MR"
-    ):
-        raise ValueError("PID-3 must use the DentaCare MR identifier: {id}^^^DentaCare^MR.")
-    return int(parts[0])
 
 
 def _timing(sch: list[str]) -> tuple[datetime | None, datetime | None]:
@@ -168,7 +154,7 @@ def handle_appointment_hl7(header: HL7Header, raw_message: str, db: Session) -> 
     if sch is None or pid is None:
         raise ValueError("Appointment message requires both SCH and PID segments.")
 
-    patient_id = _patient_id(pid)
+    patient_id = appointment_patient_id(header)
     patient = db.get(Patient, patient_id)
     if patient is None:
         raise LookupError(f"Patient #{patient_id} was not found in DentaCare EMR.")
@@ -324,12 +310,16 @@ def export_appointment_message(db: Session, appointment_id: int, trigger: str | 
 # --------------------------------------------------------------------------- #
 # Demo / test samples built from real EMR data
 # --------------------------------------------------------------------------- #
-def build_appointment_samples(db: Session) -> dict[str, Any]:
+def build_appointment_samples(db: Session, patient_id: int | None = None) -> dict[str, Any]:
     """Valid and invalid SIU samples using a real patient, dentist, service and free slot."""
     from sqlalchemy import select
     from app.routers.appointments import available_slots
 
-    patient = db.scalar(select(Patient).order_by(Patient.id).limit(1))
+    patient = db.get(Patient, patient_id) if patient_id is not None else db.scalar(
+        select(Patient).order_by(Patient.id).limit(1)
+    )
+    if patient_id is not None and patient is None:
+        raise LookupError(f"Patient #{patient_id} was not found in DentaCare EMR.")
     dentist = db.scalar(select(Staff).where(Staff.staff_type == "dentist").order_by(Staff.id).limit(1))
     service = db.scalar(select(Service).order_by(Service.id).limit(1))
     if not (patient and dentist and service):
@@ -340,13 +330,19 @@ def build_appointment_samples(db: Session) -> dict[str, Any]:
     for offset in range(1, 21):
         day = today + timedelta(days=offset)
         slots = available_slots(dentist.id, service.id, day, None, db).slots  # type: ignore[arg-type]
-        if slots:
-            slot = slots[0]
+        for candidate in slots:
+            try:
+                _check_slot(db, patient.id, dentist.id, service.id, candidate.start_time)
+            except ValueError:
+                continue
+            slot = candidate
+            break
+        if slot is not None:
             break
     if slot is None:
         slot_start = (datetime.now(CAIRO) + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
         slot_end = slot_start + timedelta(minutes=service.duration_minutes)
-        note = "No free slot found; dentist availability must be configured for S12 to be accepted."
+        note = "No bookable slot found for this patient in the next 20 days. Check the dentist schedule and chair availability."
     else:
         slot_start = _aware_utc(slot.start_time).astimezone(CAIRO)
         slot_end = _aware_utc(slot.end_time).astimezone(CAIRO)
@@ -376,6 +372,8 @@ def build_appointment_samples(db: Session) -> dict[str, Any]:
         "invalid_past_time": "\n".join([msh("S12", "MSG-APT-ERR-3"),
                                     f"SCH|APT-X||||||Routine visit||||^^^202001011000^{past_end:%Y%m%d%H%M}", pid, ais, aip]),
     }
+    if slot is None:
+        examples.pop("siu_s12_book")
     return {
         "ready": slot is not None,
         "note": note,

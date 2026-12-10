@@ -1,4 +1,5 @@
 """Self-contained integration tests for Member 5 HL7 Communication Service."""
+from datetime import time
 from decimal import Decimal
 import pytest
 from fastapi.testclient import TestClient
@@ -9,7 +10,7 @@ from sqlalchemy.pool import StaticPool
 from app.core.security import hash_password
 from app.db.database import Base, get_db
 from app.main import app
-from app.models import MedicalHistory, Patient, Service, Staff, User
+from app.models import Chair, DentistAvailability, MedicalHistory, Patient, Service, Staff, User
 from app.services.hl7_communication import register_appointment_handler
 
 
@@ -65,8 +66,12 @@ def env():
             price=Decimal("300.00"),
             duration_minutes=30,
         )
-        db.add_all([dentist, recep, patient, service])
+        db.add_all([dentist, recep, patient, service, Chair(name="HL7 Chair", room="A")])
         db.flush()
+        for day in range(7):
+            db.add(DentistAvailability(
+                dentist_id=dentist.id, day_of_week=day, start_time=time(8), end_time=time(17),
+            ))
 
         db.add(MedicalHistory(
             patient_id=patient.id,
@@ -191,6 +196,9 @@ def test_role_permissions_for_patient_and_receptionist(env):
     assert client.post("/hl7/communication/send", headers=patient_headers, json={"message": "MSH|..."}).status_code == 403
 
     recep_headers = _auth(client, "recep@test.com")
+    examples = client.get("/hl7/communication/examples", headers=recep_headers)
+    assert examples.status_code == 200
+    assert "patient_oru_r01" not in examples.json()["examples"]
     oru_msg = "\r".join([
         r"MSH|^~\&|DentaCare|Clinic|EMR|Clinic|20261208120000+0000||ORU^R01|CTRL-401|P|2.5.1",
         f"PID|1||{ids['patient_id']}^^^DentaCare^MR||Mohamed^Ahmed||19990101",
@@ -223,3 +231,11 @@ def test_patient_oru_r01_example_uses_real_db_and_all_four_fields(env):
     assert parsed["current_medications"] == "Amlodipine 5mg"
     assert parsed["dental_history"] == "Previous root canal on #19"
     assert parsed["changed_fields"] == []
+
+    short_message = oru_sample.replace("ORU^R01^ORU_R01", "ORU^R01", 1)
+    direct = client.post(f"/hl7/patients/{parsed['patient_id']}/receive",
+                         headers=headers, json={"message": short_message})
+    shared = client.post("/hl7/communication/send", headers=headers, json={"message": short_message})
+    assert direct.status_code == 200
+    assert shared.json()["ack_code"] == "AA"
+    assert direct.json()["allergies"] == shared.json()["parsed_data"]["allergies"]

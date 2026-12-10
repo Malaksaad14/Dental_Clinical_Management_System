@@ -259,3 +259,35 @@ def test_samples_endpoint_provides_working_examples(env):
     # The shared /examples endpoint now serves the same live appointment sample.
     shared = client.get("/hl7/communication/examples", headers=h).json()["examples"]["appointment_siu_s12"]
     assert "SIU^S12" in shared
+
+
+def test_patient_summary_and_appointment_share_the_selected_chart(env):
+    client, ids, session = env
+    headers = login(client)
+    patient_id = ids["p2"]
+    send_path = "/hl7/communication/send"
+
+    patient = client.get(f"/hl7/patients/{patient_id}/export", headers=headers).json()
+    oru = client.post(send_path, headers=headers, json={**patient, "expected_patient_id": patient_id}).json()
+    assert oru["ack_code"] == "AA"
+    assert oru["parsed_data"]["patient_id"] == patient_id
+
+    samples = client.get("/hl7/appointments/samples", headers=headers, params={"patient_id": patient_id}).json()
+    assert samples["ready"] and samples["patient_id"] == patient_id
+    message = samples["examples"]["siu_s12_book"]
+    wrong_chart = client.post(send_path, headers=headers, json={
+        "message": message, "expected_patient_id": ids["p1"],
+    }).json()
+    assert wrong_chart["ack_code"] == "AE"
+    assert f"expected Patient #{ids['p1']}" in wrong_chart["error"]
+    with session() as db:
+        assert db.scalars(select(Appointment)).first() is None
+
+    booking = client.post(send_path, headers=headers, json={
+        "message": message, "expected_patient_id": patient_id,
+    }).json()
+    assert booking["ack_code"] == "AA"
+    with session() as db:
+        appointment = db.scalars(select(Appointment)).one()
+        assert appointment.patient_id == patient_id
+        assert appointment.id == booking["parsed_data"]["appointment_id"]

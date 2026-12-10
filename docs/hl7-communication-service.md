@@ -12,7 +12,7 @@ The shared HL7 Communication Service validates incoming HL7 v2.5.1 messages, rou
 - **Frontend Client Helper:** `sendHl7Message(message, expectedPatientId?)` in `frontend/src/services/hl7Communication.ts`
 - **Authorization:** Requires Bearer JWT token:
   - `admin` and clinical staff (`dentist`, `radiologist`, `assistant`) can route both `ORU^R01` and `SIU^S12-S15`.
-  - `receptionist` can send appointment messages (`SIU`), but `ORU^R01` clinical record exchange returns `AR` (Insufficient permissions).
+  - `receptionist` can send appointment messages (`SIU`). The patient-summary example is available only to users with clinical access. An attempted `ORU^R01` exchange without clinical access returns `AR`.
   - `patient` accounts receive HTTP `403`.
 
 ### Request Payload
@@ -22,7 +22,7 @@ The shared HL7 Communication Service validates incoming HL7 v2.5.1 messages, rou
   "expected_patient_id": 1
 }
 ```
-*(Note: `expected_patient_id` is optional; both `\r` and `\n` line endings are accepted.)*
+The Patient Exchange and Appointment Exchange screens send the selected ID as `expected_patient_id`. The service checks it against PID-3 before accepting an ORU preview or applying an SIU change. API callers without a selected chart may omit the field. CR, LF, and CRLF segment endings are accepted. For patient summaries, both `ORU^R01` and `ORU^R01^ORU_R01` are accepted.
 
 ### Response Payload
 ```json
@@ -107,4 +107,10 @@ ERR|||207&Patient #999 was not found in DentaCare EMR.&HL70357|E
    from app.services.hl7_communication import register_appointment_handler
    register_appointment_handler(handle_appointment_hl7)
    ```
-4. From the frontend, call `sendHl7Message(hl7Text)` in `frontend/src/services/hl7Communication.ts` to submit appointment messages and display the returned `ack`.
+4. From the frontend, call `sendHl7Message(hl7Text, patientId)` in `frontend/src/services/hl7Communication.ts` and display the returned `ack`. The sample endpoint `GET /hl7/appointments/samples?patient_id=<id>` builds the SIU example for that chart. A booking example is available when the demo database has a dentist schedule, service, and open chair for an eligible time.
+
+## Final demo
+
+1. As an admin or clinical user, open **HL7 Patient Exchange**, choose a test patient, generate the summary, and select **Send via Communication Service**. Show `AA`, the returned summary, and the Patient ID.
+2. Open **HL7 Appointment Exchange** and select the same test patient. Load **Book appointment (SIU^S12)**, send it, and show `AA` and the appointment in that patient's appointment list.
+3. Load **Invalid: missing SCH segment** and send it. Show `AE` and the error reason, then verify that no extra appointment was created. In the Communication Hub, the invalid-version sample demonstrates `AR`.

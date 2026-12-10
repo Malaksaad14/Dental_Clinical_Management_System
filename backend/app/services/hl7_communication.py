@@ -155,6 +155,21 @@ def _handle_patient_workflow(
     return payload
 
 
+def appointment_patient_id(header: HL7Header) -> int:
+    pid = next((segment for segment in header.segments if segment[0] == "PID"), [])
+    raw = pid[3].strip() if len(pid) > 3 else ""
+    if not raw:
+        raise ValueError("PID-3 (Patient Identifier) is required for appointment exchange.")
+    parts = raw.split("^")
+    if not re.fullmatch(r"[1-9][0-9]{0,9}", parts[0]):
+        raise ValueError(f"Invalid patient identifier '{raw}' in PID-3.")
+    if (len(parts) > 3 and parts[3] and parts[3] != "DentaCare") or (
+        len(parts) > 4 and parts[4] and parts[4] != "MR"
+    ):
+        raise ValueError("PID-3 must use the DentaCare MR identifier: {id}^^^DentaCare^MR.")
+    return int(parts[0])
+
+
 def _default_appointment_handler(header: HL7Header, _raw_message: str, db: Session) -> dict[str, Any]:
     """Validate HL7 v2.5.1 SIU appointment segments and map to EMR fields for Member 4."""
     sch = next((seg for seg in header.segments if seg[0] == "SCH"), None)
@@ -164,12 +179,7 @@ def _default_appointment_handler(header: HL7Header, _raw_message: str, db: Sessi
     if sch is None or pid is None:
         raise ValueError("Appointment message requires both SCH and PID segments.")
 
-    if len(pid) < 4 or not pid[3].strip():
-        raise ValueError("PID-3 (Patient Identifier) is required for appointment exchange.")
-    raw_pid = pid[3].split("^")[0].strip()
-    if not raw_pid.isdigit() or int(raw_pid) <= 0:
-        raise ValueError(f"Invalid patient identifier '{pid[3]}' in PID-3.")
-    patient_id = int(raw_pid)
+    patient_id = appointment_patient_id(header)
 
     patient = db.get(Patient, patient_id)
     if patient is None:
@@ -315,6 +325,12 @@ def process_hl7_message(
         workflow = "appointment_exchange"
         handler = _appointment_handler or _default_appointment_handler
         try:
+            if expected_patient_id is not None:
+                patient_id = appointment_patient_id(header)
+                if patient_id != expected_patient_id:
+                    raise ValueError(
+                        f"Message belongs to Patient #{patient_id}, expected Patient #{expected_patient_id}."
+                    )
             parsed = handler(header, raw_message, db)
             msg = parsed.get("ack_text") or (
                 f"Appointment {parsed.get('appointment_ref', '')} ({header.canonical_type}) accepted for Patient #{parsed.get('patient_id')}."

@@ -39,46 +39,71 @@ export default function AppointmentExchange() {
   const [error, setError] = useState('')
   const patientId = Number(params.get('patient')) || null
 
-  const loadSamples = useCallback(() => {
-    fetchAppointmentSamples().then(setSamples).catch((e) => setError(messageFromError(e)))
-  }, [])
+  const loadSamples = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const data = await fetchAppointmentSamples(patientId ?? undefined, signal)
+      if (!signal?.aborted) setSamples(data)
+    } catch (e) {
+      if (!signal?.aborted) setError(messageFromError(e))
+    }
+  }, [patientId])
 
   useEffect(() => {
     api.get<Patient[]>('/patients').then((r) => setPatients(r.data)).catch((e) => setError(messageFromError(e)))
-    loadSamples()
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setSamples(null)
+    void loadSamples(controller.signal)
+    return () => controller.abort()
   }, [loadSamples])
 
-  const loadPatient = useCallback(async (id: number) => {
+  const loadPatient = useCallback(async (id: number, signal?: AbortSignal) => {
     setSummary(null); setSummaryNote('')
     try {
-      const list = await api.get<Appointment[]>(`/appointments/patient/${id}`)
+      const list = await api.get<Appointment[]>(`/appointments/patient/${id}`, { signal })
+      if (signal?.aborted) return
       setAppointments(list.data)
-    } catch (e) { setError(messageFromError(e)) }
+    } catch (e) {
+      if (signal?.aborted) return
+      setError(messageFromError(e))
+    }
     try {
       // Member 3's patient exchange: export the ORU^R01 then read it back as a summary.
-      const out = await api.get<{ message: string }>(`/hl7/patients/${id}/export`)
-      const parsed = await api.post<PatientSummary>(`/hl7/patients/${id}/receive`, { message: out.data.message })
-      setSummary(parsed.data)
-    } catch {
-      setSummaryNote('Clinical summary is not available for your role.')
+      const out = await api.get<{ message: string }>(`/hl7/patients/${id}/export`, { signal })
+      const parsed = await api.post<PatientSummary>(
+        `/hl7/patients/${id}/receive`, { message: out.data.message }, { signal },
+      )
+      if (!signal?.aborted) setSummary(parsed.data)
+    } catch (e) {
+      if (!signal?.aborted) setSummaryNote(messageFromError(e))
     }
   }, [])
 
   useEffect(() => {
-    if (patientId) void loadPatient(patientId)
+    if (!patientId) return
+    const controller = new AbortController()
+    void loadPatient(patientId, controller.signal)
+    return () => controller.abort()
   }, [patientId, loadPatient])
 
   function choosePatient(value: string) {
     setExported(null); setAppointments([]); setSummary(null)
+    setSamples(null); setMessage(''); setResult(null); setError('')
     setParams(value ? { patient: value } : {})
   }
 
   async function send() {
+    if (!patientId) return
     setBusy(true); setError(''); setResult(null)
     try {
-      setResult(await sendHl7Message(message))
-      if (patientId) await loadPatient(patientId)
-      loadSamples() // free slot may have changed
+      const response = await sendHl7Message(message, patientId)
+      setResult(response)
+      if (response.ack_code === 'AA') {
+        await loadPatient(patientId)
+        await loadSamples()
+      }
     } catch (e) { setError(messageFromError(e)) } finally { setBusy(false) }
   }
 
@@ -110,6 +135,7 @@ export default function AppointmentExchange() {
         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
           <label htmlFor="apx-patient" style={{ margin: 0 }}>Patient</label>
           <select id="apx-patient" value={patientId ?? ''} style={{ width: 'auto', minWidth: 220 }}
+            disabled={busy}
             onChange={(e) => choosePatient(e.target.value)}>
             <option value="">Select a patient</option>
             {patients.map((p) => <option key={p.id} value={p.id}>{p.first_name} {p.last_name} (#{p.id})</option>)}
@@ -226,7 +252,7 @@ export default function AppointmentExchange() {
           }} />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           <button type="button" className="small secondary" disabled={busy} onClick={() => fileRef.current?.click()}>Upload .hl7 or .txt</button>
-          <select aria-label="Load a sample appointment message" disabled={!samples?.examples || busy} style={{ flex: '1 1 260px' }} value=""
+          <select aria-label="Load a sample appointment message" disabled={!patientId || !samples || samples.patient_id !== patientId || busy} style={{ flex: '1 1 260px' }} value=""
             onChange={(e) => { if (e.target.value) { setMessage(samples!.examples[e.target.value]); setResult(null); setError('') } }}>
             <option value="">Load a sample</option>
             {Object.keys(samples?.examples ?? {}).map((k) => <option key={k} value={k}>{SAMPLE_LABELS[k] ?? k}</option>)}
@@ -242,7 +268,7 @@ export default function AppointmentExchange() {
         </label>
         <div className="action-row" style={{ margin: 0 }}>
           <button type="button" className="small secondary" disabled={busy} onClick={() => { setMessage(''); setResult(null); setError('') }}>Clear</button>
-          <button type="button" className="small primary" disabled={busy || !message.trim()} onClick={() => void send()}>
+          <button type="button" className="small primary" disabled={busy || !patientId || !message.trim()} onClick={() => void send()}>
             {busy ? 'Sending...' : 'Send via Communication Service'}
           </button>
         </div>
