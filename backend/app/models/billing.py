@@ -53,6 +53,18 @@ class InvoiceItem(Base):
 
     invoice = relationship("Invoice", back_populates="items")
     service = relationship("Service")
+    # Read-only lookup of the catalog entry (icd10_code stays a plain string on the line).
+    icd10 = relationship(
+        "ICD10Code",
+        primaryjoin="foreign(InvoiceItem.icd10_code) == ICD10Code.code",
+        viewonly=True,
+        uselist=False,
+        lazy="joined",
+    )
+
+    @property
+    def icd10_description(self):
+        return self.icd10.description if self.icd10 else None
 
 
 class Payment(Base):

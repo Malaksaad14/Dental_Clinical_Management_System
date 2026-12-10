@@ -99,6 +99,7 @@ export interface InvoiceItem {
   description: string
   tooth_number: number | null
   icd10_code: string | null
+  icd10_description?: string | null
   quantity: number
   unit_price: string
   line_total: string

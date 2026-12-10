@@ -16,7 +16,7 @@ from app.models.user import User
 from app.models.staff import Staff
 from app.models.patient import Patient
 from app.models.clinic import Service, Chair
-from app.models.base_entities import ICD10Code
+from app.services.icd10_catalog import ensure_catalog
 
 def seed():
     # NOTE: Tables are created by Alembic migrations (alembic upgrade head).
@@ -103,12 +103,7 @@ def seed():
     db.add_all(services)
 
     # 6. ICD10 Codes
-    icd_codes = [
-        ICD10Code(code="K02.9", description="Dental caries, unspecified"),
-        ICD10Code(code="K04.0", description="Pulpitis"),
-        ICD10Code(code="K05.1", description="Chronic gingivitis"),
-    ]
-    db.add_all(icd_codes)
+    ensure_catalog(db)  # dental ICD-10 catalog (see app/services/icd10_catalog.py)
 
     db.commit()
     print("PostgreSQL seeding completed successfully!")

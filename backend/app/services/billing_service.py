@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models import Invoice, InvoiceItem, Payment, Service
+from app.services.icd10_catalog import require_known_code
 
 TWO_PLACES = Decimal("0.01")
 
@@ -33,11 +34,15 @@ def build_item(db: Session, item_in) -> InvoiceItem:
         description = item_in.description
         unit_price = money(item_in.unit_price)
 
+    icd10_code = None
+    if item_in.icd10_code and item_in.icd10_code.strip():
+        icd10_code = require_known_code(db, item_in.icd10_code)
+
     return InvoiceItem(
         service_id=item_in.service_id,
         description=description,
         tooth_number=item_in.tooth_number,
-        icd10_code=item_in.icd10_code,
+        icd10_code=icd10_code,
         quantity=item_in.quantity,
         unit_price=unit_price,
         line_total=money(unit_price * item_in.quantity),

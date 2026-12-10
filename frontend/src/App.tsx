@@ -12,6 +12,7 @@ import Appointments from './pages/Appointments'
 import History from './pages/History'
 import ExchangeWorkspace from './pages/ExchangeWorkspace'
 import Hl7CommunicationHub from './pages/Hl7CommunicationHub'
+import AppointmentExchange from './pages/AppointmentExchange'
 import Reports from './pages/Reports'
 import Catalog from './pages/Catalog'
 import ModulePending from './pages/ModulePending'
@@ -52,6 +53,7 @@ export default function App(){
         <Route path="/staff" element={<Dashboard/>}/>
         <Route path="/staff/hl7-exchange" element={<ExchangeWorkspace/>}/>
         <Route path="/staff/hl7-comm" element={<Hl7CommunicationHub/>}/>
+        <Route path="/staff/hl7-appointments" element={<AppointmentExchange/>}/>
         <Route path="/staff/patients" element={<PatientsDirectory/>}/>
         <Route path="/staff/patients/new" element={<CreatePatient/>}/>
         <Route path="/staff/appointments" element={<Appointments/>}/>
@@ -68,6 +70,7 @@ export default function App(){
         <Route path="/admin" element={<Dashboard/>}/>
         <Route path="/admin/hl7-exchange" element={<ExchangeWorkspace/>}/>
         <Route path="/admin/hl7-comm" element={<Hl7CommunicationHub/>}/>
+        <Route path="/admin/hl7-appointments" element={<AppointmentExchange/>}/>
         <Route path="/admin/patients" element={<PatientsDirectory/>}/>
         <Route path="/admin/patients/new" element={<CreatePatient/>}/>
         <Route path="/admin/staff" element={<StaffDirectory/>}/>
