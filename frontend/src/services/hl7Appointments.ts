@@ -27,8 +27,11 @@ export async function exportAppointmentMessage(appointmentId: number, trigger?: 
 }
 
 /** Valid and invalid SIU samples built from real EMR data (patient, dentist, service, free slot). */
-export async function fetchAppointmentSamples(): Promise<AppointmentSamples> {
-  const { data } = await api.get<AppointmentSamples>('/hl7/appointments/samples')
+export async function fetchAppointmentSamples(patientId?: number, signal?: AbortSignal): Promise<AppointmentSamples> {
+  const { data } = await api.get<AppointmentSamples>('/hl7/appointments/samples', {
+    params: patientId ? { patient_id: patientId } : undefined,
+    signal,
+  })
   return data
 }
 

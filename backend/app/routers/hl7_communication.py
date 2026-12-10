@@ -35,7 +35,6 @@ def _has_clinical_exchange_access(user: User, db: Session) -> bool:
     staff = db.query(Staff).filter(Staff.user_id == user.id).first()
     return bool(user.role == "clinical_staff" and staff and staff.staff_type != "receptionist")
 
-#hena bnst2bl l request 
 @router.post("/send", response_model=HL7CommunicationResult)
 def send_hl7_message(
     body: HL7SendRequest,
@@ -52,7 +51,10 @@ def send_hl7_message(
 
 
 @router.get("/examples")
-def hl7_examples(db: Annotated[Session, Depends(get_db)]):
+def hl7_examples(
+    user: Annotated[User, Depends(allow_roles("clinical_staff"))],
+    db: Annotated[Session, Depends(get_db)],
+):
     """Return sample HL7 v2.5.1 messages and connection info for Members 3 & 4."""
     patient_id = db.scalar(select(Patient.id).order_by(Patient.id).limit(1)) or 1
     dentist_id = db.scalar(
@@ -60,11 +62,16 @@ def hl7_examples(db: Annotated[Session, Depends(get_db)]):
     ) or 1
     data = get_message_examples(patient_id=patient_id, dentist_id=dentist_id)
     # Build patient_oru_r01 sample dynamically from the database using the Patient Exchange exporter.
-    patient_summary = load_patient_summary(db, patient_id)
+    patient_summary = load_patient_summary(db, patient_id) if _has_clinical_exchange_access(user, db) else None
     if patient_summary is not None:
         data["examples"]["patient_oru_r01"] = export_message(patient_summary).replace("\r", "\n").rstrip("\n")
+    else:
+        data["examples"].pop("patient_oru_r01")
     # Replace the static appointment sample with one built from real EMR data and a free slot.
     samples = build_appointment_samples(db)
     if samples["ready"]:
         data["examples"]["appointment_siu_s12"] = samples["examples"]["siu_s12_book"]
+    else:
+        data["examples"].pop("appointment_siu_s12")
+        data["appointment_sample_unavailable"] = samples.get("reason") or samples.get("note")
     return data

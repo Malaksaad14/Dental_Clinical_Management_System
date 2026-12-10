@@ -27,9 +27,15 @@ class AppointmentExport(BaseModel):
 
 
 @router.get("/samples")
-def samples(db: Annotated[Session, Depends(get_db)]):
+def samples(
+    db: Annotated[Session, Depends(get_db)],
+    patient_id: Annotated[int | None, Query(gt=0)] = None,
+):
     """Valid and invalid SIU samples built from real EMR data (patient, dentist, service, free slot)."""
-    return build_appointment_samples(db)
+    try:
+        return build_appointment_samples(db, patient_id)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from None
 
 
 @router.get("/{appointment_id}/export", response_model=AppointmentExport)

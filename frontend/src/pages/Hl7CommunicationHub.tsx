@@ -35,8 +35,10 @@ export default function Hl7CommunicationHub() {
 
   function handleSelectSample(key: string) {
     setSampleKey(key)
-    if (!examples || !key) return
-    setMessage(examples.examples[key as keyof Hl7ExamplesResponse['examples']])
+    const sample = examples?.examples[key as keyof Hl7ExamplesResponse['examples']]
+    if (!sample) return
+    setMessage(sample)
+    setExpectedPatientId('')
     setResult(null)
     setError('')
   }
@@ -116,12 +118,13 @@ export default function Hl7CommunicationHub() {
             aria-label="Load a sample HL7 message"
           >
             <option value="">Load a sample</option>
-            <option value="patient_oru_r01">Patient clinical record (ORU^R01)</option>
-            <option value="appointment_siu_s12">Appointment exchange (SIU^S12)</option>
+            {examples?.examples.patient_oru_r01 && <option value="patient_oru_r01">Patient clinical record (ORU^R01)</option>}
+            {examples?.examples.appointment_siu_s12 && <option value="appointment_siu_s12">Appointment exchange (SIU^S12)</option>}
             <option value="invalid_structure">Invalid HL7 version (2.3)</option>
             <option value="unsupported_type">Unsupported message type (ADT^A01)</option>
           </select>
         </div>
+        {examples?.appointment_sample_unavailable && <p className="hint">{examples.appointment_sample_unavailable}</p>}
 
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           Incoming message

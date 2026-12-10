@@ -50,8 +50,8 @@ def receive_message(message: str) -> PatientExchangeSummary:
         raise ValueError("Expected MSH, PID, optional AL1, OBR and OBX segments.")
 
     msh, pid = segments[0], segments[1]
-    if (len(msh) < 12 or msh[1] != r"^~\&" or msh[8] != "ORU^R01^ORU_R01"
-            or not msh[9] or msh[11] != "2.5.1"):
+    if (len(msh) < 12 or msh[1] != r"^~\&" or msh[8].strip() not in {"ORU^R01", "ORU^R01^ORU_R01"}
+            or not msh[9].strip() or msh[11].strip() != "2.5.1"):
         raise ValueError("Expected ORU_R01 version 2.5.1 with a message control ID.")
     if (len(pid) < 8 or not re.fullmatch(r"[1-9][0-9]{0,9}\^\^\^DentaCare\^MR", pid[3])
             or pid[5].count("^") != 1):

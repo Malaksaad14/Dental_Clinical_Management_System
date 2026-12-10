@@ -20,9 +20,10 @@ export interface Hl7ExamplesResponse {
   method: string
   version: string
   supported_types: string[]
+  appointment_sample_unavailable?: string
   examples: {
-    patient_oru_r01: string
-    appointment_siu_s12: string
+    patient_oru_r01?: string
+    appointment_siu_s12?: string
     invalid_structure: string
     unsupported_type: string
   }
@@ -36,7 +37,7 @@ export async function sendHl7Message(
   message: string,
   expectedPatientId?: number,
 ): Promise<Hl7CommunicationResponse> {
-  const payload = expectedPatientId
+  const payload = expectedPatientId !== undefined
     ? { message, expected_patient_id: expectedPatientId }
     : { message }
   const { data } = await api.post<Hl7CommunicationResponse>('/hl7/communication/send', payload)
