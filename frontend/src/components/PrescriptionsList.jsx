@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import VoiceDictationButton from './VoiceDictationButton';
 import { Pill, Plus, Calendar, Clock, UserCheck, Trash2, Edit2, X } from 'lucide-react';
 
 const COMMON_DRUGS = [
@@ -10,7 +11,7 @@ const COMMON_DRUGS = [
   { name: 'Flagyl 500mg (Metronidazole)', dosage: '1 tablet', freq: 'Every 8 hours with meals', dur: '5 days' }
 ];
 
-export default function PrescriptionsList({ prescriptions = /** @type {object[]} */ ([]), onCreatePrescription, onDeletePrescription, onUpdatePrescription, readOnly = false }) {
+export default function PrescriptionsList({ prescriptions = /** @type {object[]} */ ([]), onCreatePrescription, onDeletePrescription, onUpdatePrescription, readOnly = false, enableVoice = false }) {
   const [showModal, setShowModal] = useState(false);
   const [editingRx, setEditingRx] = useState(null);
   const [editNotes, setEditNotes] = useState('');
@@ -214,6 +215,7 @@ export default function PrescriptionsList({ prescriptions = /** @type {object[]}
                         onChange={(e) => handleMedChange(idx, 'drug_name', e.target.value)}
                         className="flex-1 text-xs p-2 rounded-lg border border-slate-200 bg-white font-medium"
                       />
+                      {enableVoice && <VoiceDictationButton label={`Drug name ${idx + 1}`} onAppend={(text) => handleMedChange(idx, 'drug_name', [m.drug_name, text].filter(Boolean).join(' '))} />}
                       <button
                         type="button"
                         onClick={() => handleRemoveMed(idx)}
@@ -224,28 +226,37 @@ export default function PrescriptionsList({ prescriptions = /** @type {object[]}
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2">
-                      <input
-                        type="text"
-                        placeholder="Dosage (1 cap)"
-                        value={m.dosage}
-                        onChange={(e) => handleMedChange(idx, 'dosage', e.target.value)}
-                        className="text-xs p-2 rounded-lg border border-slate-200 bg-white"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Freq (Every 8h)"
-                        value={m.frequency}
-                        onChange={(e) => handleMedChange(idx, 'frequency', e.target.value)}
-                        className="text-xs p-2 rounded-lg border border-slate-200 bg-white"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Duration (5 days)"
-                        value={m.duration}
-                        onChange={(e) => handleMedChange(idx, 'duration', e.target.value)}
-                        className="text-xs p-2 rounded-lg border border-slate-200 bg-white"
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div className="min-w-0 space-y-1">
+                        <input
+                          type="text"
+                          placeholder="Dosage (1 cap)"
+                          value={m.dosage}
+                          onChange={(e) => handleMedChange(idx, 'dosage', e.target.value)}
+                          className="min-w-0 w-full text-xs p-2 rounded-lg border border-slate-200 bg-white"
+                        />
+                        {enableVoice && <VoiceDictationButton label={`Dosage ${idx + 1}`} onAppend={(text) => handleMedChange(idx, 'dosage', [m.dosage, text].filter(Boolean).join(' '))} />}
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <input
+                          type="text"
+                          placeholder="Freq (Every 8h)"
+                          value={m.frequency}
+                          onChange={(e) => handleMedChange(idx, 'frequency', e.target.value)}
+                          className="min-w-0 w-full text-xs p-2 rounded-lg border border-slate-200 bg-white"
+                        />
+                        {enableVoice && <VoiceDictationButton label={`Frequency ${idx + 1}`} onAppend={(text) => handleMedChange(idx, 'frequency', [m.frequency, text].filter(Boolean).join(' '))} />}
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <input
+                          type="text"
+                          placeholder="Duration (5 days)"
+                          value={m.duration}
+                          onChange={(e) => handleMedChange(idx, 'duration', e.target.value)}
+                          className="min-w-0 w-full text-xs p-2 rounded-lg border border-slate-200 bg-white"
+                        />
+                        {enableVoice && <VoiceDictationButton label={`Duration ${idx + 1}`} onAppend={(text) => handleMedChange(idx, 'duration', [m.duration, text].filter(Boolean).join(' '))} />}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -264,6 +275,7 @@ export default function PrescriptionsList({ prescriptions = /** @type {object[]}
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                   Special Instructions
                 </label>
+                {enableVoice && <VoiceDictationButton label="Prescription special instructions" onAppend={(text) => setNotes((prev) => [prev, text].filter(Boolean).join(' '))} />}
                 <input
                   type="text"
                   placeholder="e.g. Take with plenty of water after meals"
@@ -273,6 +285,7 @@ export default function PrescriptionsList({ prescriptions = /** @type {object[]}
                 />
               </div>
 
+              {enableVoice && <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 p-2 rounded-lg">Review every medication name, dose, frequency and duration manually before issuing this prescription. Voice recognition can mishear drug names and numbers.</p>}
               {/* Actions */}
               <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
                 <button
@@ -313,6 +326,7 @@ export default function PrescriptionsList({ prescriptions = /** @type {object[]}
             <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">Doctor Instructions & Notes</label>
+                {enableVoice && <VoiceDictationButton label="Prescription doctor instructions" onAppend={(text) => setEditNotes((prev) => [prev, text].filter(Boolean).join(' '))} />}
                 <textarea
                   rows="3"
                   value={editNotes}

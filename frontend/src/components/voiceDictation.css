@@ -1,0 +1,8 @@
+.dc-voice-control { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px; vertical-align: middle; max-width: 100%; }
+.dc-voice-button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 9px; border: 1px solid #b7ddd7; background: #effaf8; color: #086b65; border-radius: 9px; font-size: 11px; font-weight: 750; cursor: pointer; min-height: 32px; white-space: nowrap; }
+.dc-voice-button:hover:not(:disabled) { border-color: #0d9488; background: #def7f2; }
+.dc-voice-button.is-listening { background: #fff1f1; border-color: #e97d7d; color: #ad2929; }
+.dc-voice-button:focus-visible, .dc-voice-language:focus-visible { outline: 2px solid #0d9488; outline-offset: 2px; }
+.dc-voice-button:disabled { opacity: 0.6; cursor: not-allowed; }
+.dc-voice-language { min-height: 32px; max-width: 54px; padding: 4px 3px; border: 1px solid #d7e6e8; background: #fff; border-radius: 8px; color: #345a64; font-size: 11px; cursor: pointer; }
+.dc-voice-status { flex-basis: 100%; color: #6a7880; font-size: 10px; line-height: 1.4; }
