@@ -19,32 +19,10 @@ const SAMPLE_LABELS: Record<string, string> = {
   invalid_missing_sch: 'Invalid: missing SCH segment',
   invalid_past_time: 'Invalid: time in the past',
 }
-const STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
-  scheduled: { bg: '#dbeafe', fg: '#1e40af' },
-  completed: { bg: '#dcfce7', fg: '#166534' },
-  cancelled: { bg: '#fee2e2', fg: '#991b1b' },
-  canceled: { bg: '#fee2e2', fg: '#991b1b' },
-  no_show: { bg: '#fef3c7', fg: '#92400e' },
-}
-const STATUS_FALLBACK = { bg: '#f1f5f9', fg: '#475569' }
-const EXPORT_OPTIONS: { trigger: SiuTrigger; label: string; needsFuture: boolean }[] = [
-  { trigger: 'S12', label: 'Book (S12)', needsFuture: false },
-  { trigger: 'S13', label: 'Reschedule (S13)', needsFuture: true },
-  { trigger: 'S14', label: 'Modify (S14)', needsFuture: true },
-  { trigger: 'S15', label: 'Cancel (S15)', needsFuture: true },
-]
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' })
-const statusLabel = (s: string) => {
-  const t = s.replace(/_/g, ' ')
-  return t.charAt(0).toUpperCase() + t.slice(1)
-}
 
 interface PatientSummary { first_name: string; last_name: string; date_of_birth: string | null; conditions: string | null }
-
-function NotRecorded() {
-  return <em style={{ color: 'var(--muted)' }}>Not recorded</em>
-}
 
 export default function AppointmentExchange() {
   const [params, setParams] = useSearchParams()
@@ -119,7 +97,6 @@ export default function AppointmentExchange() {
 
   const badge = result ? ACK_STYLE[result.ack_code] : null
   const readable = (t: string) => t.replace(/\r/g, '\n')
-  const now = Date.now()
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -146,67 +123,82 @@ export default function AppointmentExchange() {
 
         {patientId && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 14 }}>
-            {/* Patient summary */}
-            <div style={{ border: '1px solid #e2e8f0', borderRadius: 12, padding: 16 }}>
-              <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--ink)', marginBottom: 12 }}>Patient summary</div>
+            <div style={{ border: '1px solid #e2e8f0', borderRadius: 12, padding: 18 }}>
+              <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--ink)', marginBottom: 14 }}>Patient summary</div>
               {summary ? (
                 <>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
                     <span style={{
-                      width: 40, height: 40, borderRadius: '50%', background: '#dcfce7', color: '#166534',
-                      display: 'inline-grid', placeItems: 'center', fontWeight: 700, fontSize: 16, flexShrink: 0,
+                      width: 38,
+                      height: 38,
+                      borderRadius: '50%',
+                      background: '#dcfce7',
+                      color: '#166534',
+                      display: 'inline-grid',
+                      placeItems: 'center',
+                      fontWeight: 700,
+                      fontSize: 15,
+                      flexShrink: 0,
                     }}>
                       {(summary.first_name?.[0] || 'P').toUpperCase()}
                     </span>
                     <div>
-                      <div style={{ fontWeight: 700, color: 'var(--ink)' }}>{summary.first_name} {summary.last_name}</div>
-                      <div className="hint" style={{ margin: 0, fontSize: 12.5 }}>Patient #{patientId}</div>
+                      <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--ink)' }}>
+                        {summary.first_name} {summary.last_name}
+                      </div>
+                      <div className="hint" style={{ fontSize: 12.5, margin: 0 }}>
+                        Patient #{patientId}
+                      </div>
                     </div>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', rowGap: 8, columnGap: 12, fontSize: 13.5 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', rowGap: 8, columnGap: 10, fontSize: 13.5 }}>
                     <span className="hint" style={{ margin: 0 }}>Date of birth</span>
-                    <span style={{ color: 'var(--ink)' }}>{summary.date_of_birth || <NotRecorded />}</span>
+                    <span style={{ color: 'var(--ink)' }}>{summary.date_of_birth || <em>Not recorded</em>}</span>
                     <span className="hint" style={{ margin: 0 }}>Conditions</span>
-                    <span style={{ color: 'var(--ink)' }}>{summary.conditions || <NotRecorded />}</span>
+                    <span style={{ color: 'var(--ink)' }}>{summary.conditions || <em>None recorded</em>}</span>
                   </div>
                 </>
-              ) : <p className="hint" style={{ margin: 0 }}>{summaryNote || 'Loading...'}</p>}
+              ) : <p className="hint" style={{ margin: '8px 0 0' }}>{summaryNote || 'Loading...'}</p>}
             </div>
 
-            {/* Appointments */}
-            <div style={{ border: '1px solid #e2e8f0', borderRadius: 12, padding: 16 }}>
-              <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--ink)', marginBottom: 4 }}>Appointments</div>
-              {!appointments.length ? <p className="hint" style={{ margin: '8px 0 0' }}>No appointments yet.</p> : (
-                <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                  {appointments.map((a, i) => {
-                    const st = STATUS_STYLE[a.status] ?? STATUS_FALLBACK
-                    const isPast = new Date(a.start_time).getTime() < now
-                    return (
-                      <li key={a.id} style={{ padding: '12px 0', borderTop: i ? '1px solid #e2e8f0' : 'none' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                          <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--ink)' }}>{fmt(a.start_time)}</span>
-                          <span style={{ background: st.bg, color: st.fg, padding: '2px 10px', borderRadius: 999, fontSize: 12, fontWeight: 600 }}>
-                            {statusLabel(a.status)}
-                          </span>
-                        </div>
-                        <div className="hint" style={{ margin: '2px 0 8px', fontSize: 13 }}>
-                          #{a.id} · {a.service_name} · {a.dentist_name}
-                        </div>
-                        <select
-                          aria-label={`Export HL7 message for appointment ${a.id}`}
-                          value=""
-                          style={{ width: 'auto', minWidth: 190 }}
-                          onChange={(e) => { if (e.target.value) void doExport(a.id, e.target.value as SiuTrigger) }}
-                        >
-                          <option value="">Export HL7 as...</option>
-                          {EXPORT_OPTIONS.map((o) => (
-                            <option key={o.trigger} value={o.trigger} disabled={o.needsFuture && isPast}>{o.label}</option>
-                          ))}
-                        </select>
-                      </li>
-                    )
-                  })}
-                </ul>
+            <div style={{ border: '1px solid #e2e8f0', borderRadius: 12, padding: 18 }}>
+              <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--ink)', marginBottom: 14 }}>Appointments</div>
+              {!appointments.length ? <p className="hint" style={{ margin: 0 }}>No appointments yet.</p> : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {appointments.map((a, idx) => (
+                    <div
+                      key={a.id}
+                      style={{
+                        paddingBottom: idx < appointments.length - 1 ? 14 : 0,
+                        borderBottom: idx < appointments.length - 1 ? '1px solid #e2e8f0' : 'none',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <strong style={{ fontSize: 14, color: 'var(--ink)' }}>{fmt(a.start_time).replace(', ', ' · ')}</strong>
+                        <span className="hint" style={{ fontSize: 12.5, margin: 0, textTransform: 'capitalize' }}>
+                          {a.status.replace('_', ' ')}
+                        </span>
+                      </div>
+                      <div className="hint" style={{ fontSize: 13, margin: '4px 0 10px' }}>
+                        #{a.id} · {a.service_name} · {a.dentist_name}
+                      </div>
+                      <select
+                        value=""
+                        aria-label={`Export HL7 for appointment #${a.id}`}
+                        onChange={(e) => {
+                          const trigger = e.target.value as SiuTrigger
+                          if (trigger) void doExport(a.id, trigger)
+                        }}
+                      >
+                        <option value="">Export HL7 as...</option>
+                        <option value="S12">Export S12 (Book)</option>
+                        <option value="S13">Export S13 (Reschedule)</option>
+                        <option value="S14">Export S14 (Modify)</option>
+                        <option value="S15">Export S15 (Cancel)</option>
+                      </select>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           </div>
