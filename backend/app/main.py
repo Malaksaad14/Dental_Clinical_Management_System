@@ -23,6 +23,7 @@ from app.routers import (
     treatment_plans,
     prescriptions,
     imaging,
+    cdss_records,
 )
 
 
@@ -33,14 +34,14 @@ app = FastAPI(
     version="2.0.0"
 )
 app.include_router(imaging.router, prefix="/api/v1")
-
+app.include_router(cdss_records.router, prefix="/api/v1")
 # CORS configuration
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+             allow_origins=[
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -16,8 +16,7 @@ interface Analysis { id: number; model_version: string; summary: string | null; 
 interface ServiceOpt { id: number; name: string }
 
 const COLORS: Record<string, string> = { high: '#dc2626', moderate: '#f59e0b', low: '#2563eb' }
-
-export default function StudyViewer({ study, onSnapshotSaved }: { study: Study; onSnapshotSaved?: () => void }) {
+export default function StudyViewer({ study, onSnapshotSaved, onAnalysisSaved }: { study: Study; onSnapshotSaved?: () => void; onAnalysisSaved?: () => void }) {
   const { user } = useAuth()
   const isClinician = user?.role !== 'patient'
   const [tab, setTab] = useState<'cdss' | 'volume'>('cdss')
@@ -40,9 +39,12 @@ export default function StudyViewer({ study, onSnapshotSaved }: { study: Study; 
     return () => { cancelled = true }
   }, [study.id, isClinician])
 
-  async function runAnalysis() {
+    async function runAnalysis() {
     setBusy(true); setError('')
-    try { setAnalysis((await api.post<Analysis>(`/api/v1/cdss/studies/${study.id}/analyze`)).data) }
+    try {
+      setAnalysis((await api.post<Analysis>(`/api/v1/cdss/studies/${study.id}/analyze`)).data)
+      onAnalysisSaved?.()
+    }
     catch (e) { setError(messageFromError(e)) }
     finally { setBusy(false) }
   }
