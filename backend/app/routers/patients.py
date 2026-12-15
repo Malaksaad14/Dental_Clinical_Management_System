@@ -11,6 +11,9 @@ from app.core.security import hash_password
 from app.db.database import get_db
 from app.models import Patient, User
 
+from app.core.clinic_permissions import staff_type, doctor_staff_id, patient_access, require_staff_type
+from app.models import Appointment
+
 router = APIRouter(prefix="/patients", tags=["Patients"])
 
 
@@ -30,6 +33,7 @@ def create_patient(
     user: Annotated[User, Depends(allow_roles("clinical_staff"))],
     db: Annotated[Session, Depends(get_db)],
 ):
+    require_staff_type(db, user, "assistant", "receptionist")
     # Public registration is intentionally not available.
     email = str(body.email).strip().lower()
     if db.scalar(select(User.id).where(User.email == email)):
@@ -54,7 +58,14 @@ def list_patients(
     user: Annotated[User, Depends(allow_roles("clinical_staff"))],
     db: Annotated[Session, Depends(get_db)],
 ):
-    rows = db.execute(select(Patient, User.email).join(User, Patient.user_id == User.id).order_by(Patient.id)).all()
+    kind = require_staff_type(db, user, 'dentist', 'assistant', 'receptionist', 'radiologist')
+    q = select(Patient, User.email).join(User, Patient.user_id == User.id)
+    if kind == 'dentist':
+        q = q.where(Patient.id.in_(select(Appointment.patient_id).where(Appointment.dentist_id == doctor_staff_id(db, user))))
+    elif kind == 'radiologist':
+        from app.models.radiology import RadiologyOrder
+        q = q.where(Patient.id.in_(select(RadiologyOrder.patient_id)))
+    rows = db.execute(q.order_by(Patient.id)).all()
     return [to_out(patient, email) for patient, email in rows]
 
 
@@ -91,6 +102,8 @@ def get_patient(
     user: Annotated[User, Depends(allow_roles("clinical_staff"))],
     db: Annotated[Session, Depends(get_db)],
 ):
+    if staff_type(db, user) in ("dentist", "radiologist"):
+        patient_access(db, user, patient_id, imaging=staff_type(db, user) == "radiologist")
     patient = db.get(Patient, patient_id)
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found")
@@ -105,6 +118,9 @@ def update_patient(
     user: Annotated[User, Depends(allow_roles("clinical_staff"))],
     db: Annotated[Session, Depends(get_db)],
 ):
+    require_staff_type(db, user, "assistant", "receptionist")
+    if staff_type(db, user) in ("dentist", "radiologist"):
+        patient_access(db, user, patient_id, imaging=staff_type(db, user) == "radiologist")
     patient = db.get(Patient, patient_id)
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found")

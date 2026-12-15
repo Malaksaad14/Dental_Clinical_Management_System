@@ -24,31 +24,50 @@ function userNavigation(role: string | undefined, staffType: string | null | und
     ]
   }
 
-  const groups: NavigationGroup[] = [
-    { heading: 'WORKSPACE', items: [
-      { path: '', label: 'Overview', icon: 'dashboard' },
-      { path: '/appointments', label: 'Appointments', icon: 'calendar' },
-      { path: '/patients', label: 'Patient directory', icon: 'users' },
-      { path: '/patients/new', label: 'Add patient', icon: 'user-plus' },
-      { path: '/billing', label: 'Billing', icon: 'credit-card' },
-      { path: '/hl7-comm', label: 'HL7 communication', icon: 'activity' },
-      { path: '/hl7-appointments', label: 'HL7 appointment exchange', icon: 'calendar' },
-      ...(role === 'admin' || staffType !== 'receptionist' ? [
-        { path: '/history', label: 'Clinical records', icon: 'clipboard' as IconName },
-        { path: '/imaging', label: 'Imaging & CDSS', icon: 'scan' as IconName },
-        { path: '/hl7-exchange', label: 'HL7 patient exchange', icon: 'file' as IconName },
-      ] : []),
-    ] },
-  ]
-  if (role === 'admin') {
-    groups.push({ heading: 'ADMINISTRATION', items: [
-      { path: '/staff', label: 'Staff directory', icon: 'doctor' },
-      { path: '/staff/new', label: 'Add staff member', icon: 'user-plus' },
-      { path: '/accounts', label: 'Manage accounts', icon: 'shield' },
-      { path: '/reports', label: 'Reports', icon: 'dashboard' },
-      { path: '/catalog', label: 'Clinic settings', icon: 'settings' },
-    ] })
+  const doctor: NavigationGroup[] = [{ heading: 'CLINICAL WORKSPACE', items: [
+    { path:'',label:'Overview',icon:'dashboard' },
+    { path:'/appointments',label:'My appointments',icon:'calendar' },
+    { path:'/patients',label:'My patients',icon:'users' },
+    { path:'/history',label:'Clinical records',icon:'clipboard' },
+    { path:'/imaging',label:'Imaging & CDSS',icon:'scan' },
+    { path:'/radiology',label:'Imaging requests',icon:'file' },
+  ] }]
+  const office: NavigationGroup[] = [{ heading: 'FRONT DESK', items: [
+    { path:'',label:'Overview',icon:'dashboard' },
+    { path:'/appointments',label:'Appointments',icon:'calendar' },
+    { path:'/patients',label:'Patient directory',icon:'users' },
+    { path:'/patients/new',label:'Register patient',icon:'user-plus' },
+    { path:'/billing',label:'Invoices & payments',icon:'credit-card' },
+    { path:'/hl7-appointments',label:'HL7 scheduling',icon:'calendar' },
+    { path:'/hl7-comm',label:'HL7 message gateway',icon:'activity' },
+  ] }]
+  const radiology: NavigationGroup[] = [{ heading: 'RADIOLOGY', items: [
+    { path:'',label:'Overview',icon:'dashboard' },
+    { path:'/radiology',label:'Imaging orders',icon:'file' },
+    { path:'/imaging',label:'Patient imaging history',icon:'scan' },
+  ] }]
+  if (role === 'clinical_staff') {
+    return staffType === 'dentist' ? doctor : staffType === 'radiologist' ? radiology : office
   }
+  const groups: NavigationGroup[] = [{ heading: 'CLINIC MANAGEMENT', items: [
+    { path:'',label:'Overview',icon:'dashboard' },
+    { path:'/appointments',label:'All appointments',icon:'calendar' },
+    { path:'/patients',label:'Patients',icon:'users' },
+    { path:'/patients/new',label:'Register patient',icon:'user-plus' },
+    { path:'/history',label:'Clinical records',icon:'clipboard' },
+    { path:'/imaging',label:'Imaging & CDSS',icon:'scan' },
+    { path:'/radiology',label:'Radiology worklist',icon:'file' },
+    { path:'/billing',label:'Billing & payments',icon:'credit-card' },
+    { path:'/hl7-exchange',label:'HL7 clinical exchange',icon:'clipboard' },
+    { path:'/hl7-appointments',label:'HL7 appointments',icon:'calendar' },
+    { path:'/hl7-comm',label:'HL7 communication',icon:'activity' },
+  ] }, { heading: 'ADMINISTRATION', items: [
+    { path:'/staff',label:'Staff directory',icon:'doctor' },
+    { path:'/staff/new',label:'Add staff',icon:'user-plus' },
+    { path:'/accounts',label:'Manage accounts',icon:'shield' },
+    { path:'/reports',label:'Reports',icon:'dashboard' },
+    { path:'/catalog',label:'Clinic settings',icon:'settings' },
+  ] }]
   return groups
 }
 

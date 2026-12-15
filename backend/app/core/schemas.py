@@ -163,6 +163,7 @@ class StaffBookingIn(BookingIn):
 class AppointmentOut(BaseModel):
     id: int
     patient_id: int
+    patient_name: str
     dentist_id: int
     dentist_name: str
     chair_id: int

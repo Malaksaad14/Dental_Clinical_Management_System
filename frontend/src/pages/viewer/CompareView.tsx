@@ -29,7 +29,7 @@ export default function CompareView({ studies, canAnnotate, onSnapshotSaved }: P
           {studies.map((s) => <option key={s.id} value={s.id}>{label(s)}</option>)}
         </select>
       </label>
-      <ImageViewer key={value} studyId={value} canAnnotate={canAnnotate} height={480}
+      <ImageViewer key={value} studyId={value} canAnnotate={canAnnotate} enableVoice={canAnnotate} height={480}
         externalView={sync ? shared : null} onViewChange={onChange} onSnapshotSaved={onSnapshotSaved} />
     </div>
   )

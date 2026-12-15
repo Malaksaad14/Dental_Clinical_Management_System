@@ -54,6 +54,7 @@ export interface Availability { id: number; dentist_id: number; day_of_week: num
 export interface Appointment {
   id: number
   patient_id: number
+  patient_name: string
   dentist_id: number
   dentist_name: string
   chair_id: number

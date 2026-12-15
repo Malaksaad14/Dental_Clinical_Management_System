@@ -18,7 +18,8 @@ interface ServiceOpt { id: number; name: string }
 const COLORS: Record<string, string> = { high: '#dc2626', moderate: '#f59e0b', low: '#2563eb' }
 export default function StudyViewer({ study, onSnapshotSaved, onAnalysisSaved }: { study: Study; onSnapshotSaved?: () => void; onAnalysisSaved?: () => void }) {
   const { user } = useAuth()
-  const isClinician = user?.role !== 'patient'
+  const isClinician = user?.role === 'admin' || user?.staff_type === 'dentist'
+  const enableVoice = isClinician
   const [tab, setTab] = useState<'cdss' | 'volume'>('cdss')
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [services, setServices] = useState<ServiceOpt[]>([])
@@ -108,7 +109,7 @@ export default function StudyViewer({ study, onSnapshotSaved, onAnalysisSaved }:
             <div><div className="dc-section-eyebrow">IMAGE WORKSTATION</div><h3>Medical image viewer</h3></div>
             <span className="dc-section-tag">DICOM / 2D</span>
           </div>
-          <ImageViewer studyId={study.id} height={465} canAnnotate={isClinician} overlays={overlays}
+          <ImageViewer studyId={study.id} height={465} canAnnotate={isClinician} enableVoice={enableVoice} overlays={overlays}
             selectedOverlay={selected} onSelectOverlay={(id) => setSelected(Number(id))} onSnapshotSaved={onSnapshotSaved} />
           <div className="dc-file-details">
             <span><b>Region</b> {study.region.toUpperCase()}</span>

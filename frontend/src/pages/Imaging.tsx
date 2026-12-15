@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router'
 import { api, messageFromError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import Icon from '../components/Icon'
@@ -31,8 +32,11 @@ function SnapshotThumb({ snap }: { snap: Snapshot }) {
 export default function Imaging() {
   const { user } = useAuth()
   const isClinician = user?.role !== 'patient'
+  const canAnnotate = user?.role === 'admin' || user?.staff_type === 'dentist'
+  const [params] = useSearchParams()
+  const requestedPatient = params.get('patient_id') || ''
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const [patientId, setPatientId] = useState('')
+  const [patientId, setPatientId] = useState(requestedPatient)
   const [region, setRegion] = useState('panoramic')
   const [files, setFiles] = useState<File[]>([])
   const [dragging, setDragging] = useState(false)
@@ -61,13 +65,14 @@ export default function Imaging() {
   }, [isClinician, patientId])
 
   const loadSnapshots = useCallback(async () => {
-    if (!isClinician || !patientId) { setSnaps([]); return }
+    if (!canAnnotate || !patientId) { setSnaps([]); return }
     try {
       const { data } = await api.get<Snapshot[]>(`/api/v1/imaging/patients/${patientId}/snapshots`)
       setSnaps(data)
     } catch { /* the gallery is optional */ }
-  }, [isClinician, patientId])
+  }, [canAnnotate, patientId])
 
+  useEffect(() => { if (isClinician && requestedPatient) setPatientId(requestedPatient) }, [requestedPatient, isClinician])
   useEffect(() => { load() }, [load])
   useEffect(() => { loadSnapshots() }, [loadSnapshots])
 
@@ -112,7 +117,7 @@ export default function Imaging() {
         <p>Upload and review patient imaging studies.</p>
       </div>
 
-      {isClinician && (
+      {canAnnotate && (
         <section className="panel" style={{ padding: 20 }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--ink)', margin: '0 0 14px' }}>New study</h2>
           <form onSubmit={upload} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -227,7 +232,7 @@ export default function Imaging() {
                   className={active?.id === s.id && !compare ? 'small primary' : 'small secondary'}
                   onClick={() => { setActive(s); setCompare(false); setHistoryKey((k) => k + 1) }}
                 >
-                  #{s.id} {s.region.toUpperCase()}{s.is_series ? ' (3D Series)' : ''} · {new Date(s.created_at).toLocaleDateString()}
+                  #{s.id} {s.region.toUpperCase()}{s.is_series ? ' (3D Series)' : ''} · {new Date(s.created_at).toLocaleString()}
                 </button>
               ))}
               {studies.length >= 2 && (
@@ -242,7 +247,7 @@ export default function Imaging() {
             </div>
 
             {compare && studies.length >= 2
-              ? <CompareView studies={studies} canAnnotate={isClinician} onSnapshotSaved={loadSnapshots} />
+              ? <CompareView studies={studies} canAnnotate={canAnnotate} onSnapshotSaved={loadSnapshots} />
               : active
                 ?  <StudyViewer key={active.id} study={active} onSnapshotSaved={loadSnapshots} onAnalysisSaved={() => setHistoryKey((k) => k + 1)} />
                 : <p className="hint" style={{ margin: 0 }}>Select a study above to open the viewer and CDSS analysis.</p>}
@@ -250,7 +255,7 @@ export default function Imaging() {
         )}
       </section>
 
-      {isClinician && snaps.length > 0 && (
+      {canAnnotate && snaps.length > 0 && (
         <section className="panel" style={{ padding: 20 }}>
           <h2 className="section-heading" style={{ marginTop: 0 }}>Saved annotated images (patient record)</h2>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
@@ -259,7 +264,7 @@ export default function Imaging() {
         </section>
       )}
 
-            {isClinician && patientId && <CdssHistory patientId={patientId} refreshKey={historyKey} />}
+            {canAnnotate && patientId && <CdssHistory patientId={patientId} refreshKey={historyKey} />}
       {!isClinician && <CdssHistory mode="patient" refreshKey={historyKey} />}
     </div>
   )

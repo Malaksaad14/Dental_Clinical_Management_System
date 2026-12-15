@@ -1,3 +1,4 @@
+import VoiceDictationButton from './VoiceDictationButton';
 import React, { useState } from 'react';
 import { Plus, Check, Trash2, X } from 'lucide-react';
 import DrawnDentalChart from './DrawnDentalChart';
@@ -57,7 +58,7 @@ const SURFACES = [
   { id: 'Lingual', label: 'Lingual / Palatal (Tongue side)', code: 'L' },
 ];
 
-export default function DentalChart({ teethData = {}, onSaveRecord, onDeleteRecord, onAddToPlan, readOnly = false }) {
+export default function DentalChart({ teethData = {}, onSaveRecord, onDeleteRecord, onAddToPlan, readOnly = false, enableVoice = false }) {
   const [selectedTooth, setSelectedTooth] = useState(null);
   const [condition, setCondition] = useState('caries');
   const [surface, setSurface] = useState('Whole Tooth');
@@ -220,7 +221,10 @@ export default function DentalChart({ teethData = {}, onSaveRecord, onDeleteReco
 
               {/* Notes */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Clinical Notes</label>
+                <div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Clinical Notes</label>
+                  {enableVoice && <VoiceDictationButton label="Tooth clinical notes" onAppend={(text) => setNotes((prev) => [prev, text].filter(Boolean).join(' '))} />}
+                </div>
                 <textarea rows="2" value={notes} onChange={(e) => setNotes(e.target.value)}
                   placeholder="e.g. Deep cavity on occlusal surface, cold sensitivity..."
                   className="w-full text-xs p-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500" />

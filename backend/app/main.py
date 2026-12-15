@@ -27,7 +27,8 @@ from app.routers import (
     prescriptions,
     imaging,
     cdss_records,
-    icd10,)
+    icd10,
+    radiology_orders,)
 
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
@@ -38,6 +39,7 @@ app = FastAPI(
 )
 app.include_router(imaging.router, prefix="/api/v1")
 app.include_router(cdss_records.router, prefix="/api/v1")
+app.include_router(radiology_orders.router, prefix="/api/v1")
 
 # HL7 appointment exchange (Member 4) plugs into the shared Communication Service.
 register_appointment_handler(handle_appointment_hl7)

@@ -74,7 +74,9 @@ export default function Appointments() {
   const { user } = useAuth()
   const patientMode = user?.role === 'patient'
   const isDoctor = user?.role === 'clinical_staff' && user?.staff_type === 'dentist'
-  const canBook = user?.role === 'admin' || user?.staff_type === 'receptionist' || patientMode
+  const canBook = user?.role === 'admin' || user?.staff_type === 'receptionist' || user?.staff_type === 'assistant' || patientMode
+  const canComplete = user?.role === 'admin' || isDoctor
+  const canManageVisit = patientMode || canBook || isDoctor
   const [searchParams] = useSearchParams()
   const [patients, setPatients] = useState<Patient[]>([])
   const [dentists, setDentists] = useState<Dentist[]>([])
@@ -100,6 +102,12 @@ export default function Appointments() {
   const path = patientMode ? '/appointments/me' : '/appointments'
   const selectedDentistId = Number(form.dentist_id)
   const selectedDentist = dentists.find((doctor) => doctor.id === selectedDentistId)
+  const patientName = (appointment: Appointment) => {
+    // The server sends the scoped patient name; the directory is a fallback for older API responses.
+    if (appointment.patient_name?.trim()) return appointment.patient_name.trim()
+    const found = patients.find((patient) => patient.id === appointment.patient_id)
+    return found ? `${found.first_name} ${found.last_name}`.trim() : 'Unknown patient'
+  }
   const doctorHours = availability.filter((slot) => slot.dentist_id === selectedDentistId)
 
   async function loadAppointments() {
@@ -174,14 +182,14 @@ export default function Appointments() {
     try {
       await api.patch(`/appointments/${id}/status`, { status })
       await loadAppointments()
-      setSuccess('Appointment updated.')
+      setSuccess(status === 'completed' ? 'Service marked completed; invoice generated for the patient.' : 'Appointment updated.')
     } catch (err) { setError(messageFromError(err)) }
   }
 
   return (
     <div className="panel">
       <div className="page-heading">
-        <h1>{patientMode ? 'My Appointments' : 'Clinic Appointments'}</h1>
+        <h1>{patientMode ? 'My Appointments' : isDoctor ? 'My Appointments' : 'Clinic Appointments'}</h1>
         <p>{isDoctor ? 'Review scheduled patient visits, update consultation statuses, and manage consultations.' : 'Check dentists\' weekly working hours before booking a visit.'}</p>
       </div>
 
@@ -239,7 +247,7 @@ export default function Appointments() {
         </>
       )}
 
-      <h2 className="section-heading">{patientMode ? 'Your visits' : 'All scheduled visits'}</h2>
+      <h2 className="section-heading">{patientMode ? 'Your visits' : isDoctor ? 'My assigned visits' : 'Clinic visits'}</h2>
 
       <label style={{ maxWidth: 220 }}>Filter by status
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
@@ -260,18 +268,18 @@ export default function Appointments() {
       </div>}
 
       <div className="table-wrap"><table>
-        <thead><tr><th>ID</th>{!patientMode && <th>Patient ID</th>}<th>Dentist</th><th>Service</th><th>Time</th><th>Status</th><th>Actions</th></tr></thead>
+        <thead><tr><th>ID</th>{!patientMode && <th>Patient</th>}<th>Dentist</th><th>Service</th><th>Time</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>{appointments.filter((a) => !statusFilter || a.status === statusFilter).map((appointment) => <tr key={appointment.id}>
           <td>#{appointment.id}</td>
-          {!patientMode && <td>{appointment.patient_id}</td>}
+          {!patientMode && <td><strong>{patientName(appointment)}</strong><div className="hint" style={{ fontSize: 12, margin: 0 }}>Patient ID #{appointment.patient_id}</div></td>}
           <td>{appointment.dentist_name}</td>
           <td>{appointment.service_name}</td>
           <td>{fmtDateTime(appointment.start_time)}</td>
           <td><StatusBadge status={appointment.status} /></td>
           <td>{appointment.status === 'scheduled' && <>
-            <button className="small secondary" onClick={() => { setReschedId(appointment.id); setReschedSlot('') }}>Reschedule</button>
-            <button className="small secondary" onClick={() => cancel(appointment.id)}>Cancel</button>
-            {!patientMode && <button className="small secondary" onClick={() => complete(appointment.id, 'completed')}>Complete</button>}
+            {canManageVisit && <button className="small secondary" onClick={() => { setReschedId(appointment.id); setReschedSlot('') }}>Reschedule</button>}
+            {canManageVisit && <button className="small secondary" onClick={() => cancel(appointment.id)}>Cancel</button>}
+            {canComplete && <button className="small primary" title="Mark the performed service completed and issue invoice" onClick={() => complete(appointment.id, 'completed')}>Complete + Invoice</button>}
           </>}</td>
         </tr>)}</tbody>
       </table></div>

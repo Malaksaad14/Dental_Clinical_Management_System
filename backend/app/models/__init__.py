@@ -36,4 +36,6 @@ __all__ = [
     "ImagingVolume",
     "ImagingAnnotation",
     "ImagingSnapshot",
+    "RadiologyOrder",
 ]
+from app.models.radiology import RadiologyOrder

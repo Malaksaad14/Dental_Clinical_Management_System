@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import { RoleRoute } from './auth/RoleRoute'
@@ -21,6 +22,12 @@ import Invoices from './pages/Invoices'
 import InvoiceDetail from './pages/InvoiceDetail'
 import InvoiceNew from './pages/InvoiceNew'
 import Imaging from './pages/Imaging'
+import RadiologyWorklist from './pages/RadiologyWorklist'
+
+function StaffGuard({ children, staffTypes }: { children: ReactNode; staffTypes: string[] }) {
+  const {user}=useAuth()
+  return user?.role==='clinical_staff' && user.staff_type && staffTypes.includes(user.staff_type) ? <>{children}</> : <Navigate to='/staff' replace/>
+}
 
 function Home(){
   const {user,initializing}=useAuth()
@@ -51,17 +58,18 @@ export default function App(){
     <Route element={<RoleRoute allowed={['clinical_staff']}/> }>
       <Route element={<Layout/>}>
         <Route path="/staff" element={<Dashboard/>}/>
-        <Route path="/staff/hl7-exchange" element={<ExchangeWorkspace/>}/>
-        <Route path="/staff/hl7-comm" element={<Hl7CommunicationHub/>}/>
-        <Route path="/staff/hl7-appointments" element={<AppointmentExchange/>}/>
-        <Route path="/staff/patients" element={<PatientsDirectory/>}/>
-        <Route path="/staff/patients/new" element={<CreatePatient/>}/>
-        <Route path="/staff/appointments" element={<Appointments/>}/>
-        <Route path="/staff/history" element={<History/>}/>
-        <Route path="/staff/imaging" element={<Imaging/>}/>
-        <Route path="/staff/billing" element={<Invoices/>}/>
-        <Route path="/staff/billing/new" element={<InvoiceNew/>}/>
-        <Route path="/staff/billing/:id" element={<InvoiceDetail/>}/>
+        <Route path="/staff/hl7-exchange" element={<StaffGuard staffTypes={['dentist']}><ExchangeWorkspace/></StaffGuard>}/>
+        <Route path="/staff/hl7-comm" element={<StaffGuard staffTypes={['dentist','receptionist','assistant']}><Hl7CommunicationHub/></StaffGuard>}/>
+        <Route path="/staff/hl7-appointments" element={<StaffGuard staffTypes={['receptionist','assistant']}><AppointmentExchange/></StaffGuard>}/>
+        <Route path="/staff/patients" element={<StaffGuard staffTypes={['dentist','assistant','receptionist']}><PatientsDirectory/></StaffGuard>}/>
+        <Route path="/staff/patients/new" element={<StaffGuard staffTypes={['assistant','receptionist']}><CreatePatient/></StaffGuard>}/>
+        <Route path="/staff/appointments" element={<StaffGuard staffTypes={['dentist','assistant','receptionist']}><Appointments/></StaffGuard>}/>
+        <Route path="/staff/history" element={<StaffGuard staffTypes={['dentist']}><History/></StaffGuard>}/>
+        <Route path="/staff/radiology" element={<StaffGuard staffTypes={['dentist','radiologist']}><RadiologyWorklist/></StaffGuard>}/>
+        <Route path="/staff/imaging" element={<StaffGuard staffTypes={['dentist','radiologist']}><Imaging/></StaffGuard>}/>
+        <Route path="/staff/billing" element={<StaffGuard staffTypes={['assistant','receptionist']}><Invoices/></StaffGuard>}/>
+        <Route path="/staff/billing/new" element={<StaffGuard staffTypes={['assistant','receptionist']}><InvoiceNew/></StaffGuard>}/>
+        <Route path="/staff/billing/:id" element={<StaffGuard staffTypes={['assistant','receptionist']}><InvoiceDetail/></StaffGuard>}/>
       </Route>
     </Route>
 
@@ -78,6 +86,7 @@ export default function App(){
         <Route path="/admin/accounts" element={<AccountsDirectory/>}/>
         <Route path="/admin/appointments" element={<Appointments/>}/>
         <Route path="/admin/history" element={<History/>}/>
+        <Route path="/admin/radiology" element={<RadiologyWorklist/>}/>
         <Route path="/admin/imaging" element={<Imaging/>}/>
         <Route path="/admin/reports" element={<Reports/>}/>
         <Route path="/admin/catalog" element={<Catalog/>}/>

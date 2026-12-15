@@ -14,6 +14,9 @@ from app.core.schemas import (
 from app.db.database import get_db
 from app.models import Appointment, Chair, DentistAvailability, Patient, Service, Staff, User
 
+from app.core.clinic_permissions import doctor_staff_id, require_staff_type, staff_type, patient_access
+from app.services.automatic_billing import invoice_for_completed_visit
+
 router = APIRouter(prefix="/appointments", tags=["Appointments"])
 CAIRO = ZoneInfo("Africa/Cairo")
 UTC = timezone.utc
@@ -22,8 +25,11 @@ UTC = timezone.utc
 def appointment_out(db: Session, ap: Appointment) -> AppointmentOut:
     dentist = db.get(Staff, ap.dentist_id)
     service = db.get(Service, ap.service_id)
+    patient = db.get(Patient, ap.patient_id)
     return AppointmentOut(
-        id=ap.id, patient_id=ap.patient_id, dentist_id=ap.dentist_id,
+        id=ap.id, patient_id=ap.patient_id,
+        patient_name=f"{patient.first_name} {patient.last_name}".strip() if patient else "Unknown patient",
+        dentist_id=ap.dentist_id,
         dentist_name=f"{dentist.first_name} {dentist.last_name}", chair_id=ap.chair_id,
         service_id=ap.service_id, service_name=service.name,
         start_time=ap.start_time, end_time=ap.end_time, status=ap.status, reason=ap.reason,
@@ -109,6 +115,7 @@ def patient_book(body: BookingIn, user: Annotated[User, Depends(allow_roles("pat
 
 @router.post("", response_model=AppointmentOut, status_code=201)
 def staff_book(body: StaffBookingIn, user: Annotated[User, Depends(allow_roles("clinical_staff"))], db: Annotated[Session, Depends(get_db)]):
+    require_staff_type(db, user, "assistant", "receptionist")
     return schedule(db, body.patient_id, body)
 
 @router.get("/me", response_model=list[AppointmentOut])
@@ -130,7 +137,11 @@ def my_appointments(
 
 @router.get("", response_model=list[AppointmentOut])
 def all_appointments(user: Annotated[User, Depends(allow_roles("clinical_staff"))], db: Annotated[Session, Depends(get_db)]):
-    appointments = db.scalars(select(Appointment).order_by(Appointment.start_time.desc()).limit(300)).all()
+    kind = require_staff_type(db, user, "dentist", "assistant", "receptionist")
+    q = select(Appointment)
+    if kind == 'dentist':
+        q = q.where(Appointment.dentist_id == doctor_staff_id(db, user))
+    appointments = db.scalars(q.order_by(Appointment.start_time.desc()).limit(300)).all()
     return [appointment_out(db, a) for a in appointments]
 
 @router.get("/availability", response_model=AvailabilityQueryOut)
@@ -184,6 +195,10 @@ def cancel_mine(appointment_id: int, user: Annotated[User, Depends(current_user)
     ap = db.get(Appointment, appointment_id)
     if not ap:
         raise HTTPException(status_code=404, detail="Appointment not found")
+    if user.role == "clinical_staff":
+        kind = require_staff_type(db, user, "dentist", "assistant", "receptionist")
+        if kind == 'dentist':
+            patient_access(db, user, ap.patient_id)
     if user.role == "patient" and ap.patient_id != own_patient_id(db, user):
         raise HTTPException(status_code=404, detail="Appointment not found")
     if ap.status != "scheduled" or (ap.start_time.replace(tzinfo=UTC) if ap.start_time.tzinfo is None else ap.start_time) <= datetime.now(UTC):
@@ -199,14 +214,20 @@ def update_status(
     user: Annotated[User, Depends(allow_roles("clinical_staff"))],
     db: Annotated[Session, Depends(get_db)],
 ):
-    ap = db.get(Appointment, appointment_id)
+    # Lock visit and create the invoice atomically with the status transition.
+    require_staff_type(db, user, 'dentist')
+    ap = db.query(Appointment).filter(Appointment.id == appointment_id).with_for_update().first()
     if not ap:
         raise HTTPException(status_code=404, detail="Appointment not found")
+    if user.role != 'admin':
+        patient_access(db, user, ap.patient_id, write=True)
     if ap.status != "scheduled":
         raise HTTPException(status_code=409, detail="Only scheduled appointments may change status")
     if body.status == "scheduled":
         return appointment_out(db, ap)
     ap.status = body.status
+    if body.status == 'completed':
+        invoice_for_completed_visit(db, ap, user.id)
     db.commit()
     return appointment_out(db, ap)
 
@@ -223,7 +244,11 @@ def reschedule(
     if user.role == "patient":
         if ap.patient_id != own_patient_id(db, user):
             raise HTTPException(status_code=404, detail="Appointment not found")
-    elif user.role not in ("admin", "clinical_staff"):
+    elif user.role == 'clinical_staff':
+        kind = require_staff_type(db, user, 'assistant', 'receptionist', 'dentist')
+        if kind == 'dentist':
+            patient_access(db, user, ap.patient_id)
+    elif user.role != 'admin':
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     old_start = ap.start_time.replace(tzinfo=UTC) if ap.start_time.tzinfo is None else ap.start_time
     if ap.status != "scheduled" or old_start <= datetime.now(UTC):
@@ -247,6 +272,7 @@ def patient_history(
     db: Annotated[Session, Depends(get_db)],
     status: str | None = Query(None, pattern="^(scheduled|completed|cancelled|no_show)$"),
 ):
+    patient_access(db, user, patient_id)
     q = select(Appointment).where(Appointment.patient_id == patient_id)
     if status:
         q = q.where(Appointment.status == status)
