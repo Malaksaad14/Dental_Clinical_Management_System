@@ -2,7 +2,7 @@ from typing import List, Dict
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.core.auth_dependencies import clinical_access
+from app.core.auth_dependencies import clinical_access, require_patient_or_clinical
 from app.models.dental import ToothRecord, ClinicalNote
 from app.models.base_entities import Patient, Staff
 from app.schemas.dental import (
@@ -13,13 +13,9 @@ from app.schemas.dental import (
     ClinicalNoteOut
 )
 
-router = APIRouter(
-    prefix="/dental",
-    tags=["Dental Records & Charting"],
-    dependencies=[Depends(clinical_access)],
-)
+router = APIRouter(prefix="/dental", tags=["Dental Records & Charting"])
 
-@router.post("/tooth-records", response_model=ToothRecordOut, status_code=status.HTTP_201_CREATED)
+@router.post("/tooth-records", response_model=ToothRecordOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(clinical_access)])
 def record_tooth_condition(record_in: ToothRecordCreate, db: Session = Depends(get_db)):
     """Record a clinical finding or condition for a specific tooth."""
     patient = db.query(Patient).filter(Patient.id == record_in.patient_id).first()
@@ -48,7 +44,7 @@ def record_tooth_condition(record_in: ToothRecordCreate, db: Session = Depends(g
     return record
 
 
-@router.get("/patients/{patient_id}/chart", response_model=DentalChartOverview)
+@router.get("/patients/{patient_id}/chart", response_model=DentalChartOverview, dependencies=[Depends(require_patient_or_clinical)])
 def get_patient_dental_chart(patient_id: int, db: Session = Depends(get_db)):
     """
     Get full dental chart for a patient, grouped by tooth number.
@@ -69,13 +65,13 @@ def get_patient_dental_chart(patient_id: int, db: Session = Depends(get_db)):
     return DentalChartOverview(patient_id=patient_id, teeth=teeth_map)
 
 
-@router.get("/patients/{patient_id}/tooth-records", response_model=List[ToothRecordOut])
+@router.get("/patients/{patient_id}/tooth-records", response_model=List[ToothRecordOut], dependencies=[Depends(require_patient_or_clinical)])
 def get_tooth_records_history(patient_id: int, db: Session = Depends(get_db)):
     """Get complete chronological history of dental records for a patient."""
     return db.query(ToothRecord).filter(ToothRecord.patient_id == patient_id).order_by(ToothRecord.recorded_at.desc()).all()
 
 
-@router.delete("/tooth-records/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/tooth-records/{record_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(clinical_access)])
 def delete_tooth_record(record_id: int, db: Session = Depends(get_db)):
     """Delete a mistaken tooth record entry."""
     record = db.query(ToothRecord).filter(ToothRecord.id == record_id).first()
@@ -87,7 +83,7 @@ def delete_tooth_record(record_id: int, db: Session = Depends(get_db)):
 
 
 # --- Clinical Notes ---
-@router.post("/clinical-notes", response_model=ClinicalNoteOut, status_code=status.HTTP_201_CREATED)
+@router.post("/clinical-notes", response_model=ClinicalNoteOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(clinical_access)])
 def create_clinical_note(note_in: ClinicalNoteCreate, db: Session = Depends(get_db)):
     note = ClinicalNote(**note_in.model_dump())
     db.add(note)
@@ -96,6 +92,6 @@ def create_clinical_note(note_in: ClinicalNoteCreate, db: Session = Depends(get_
     return note
 
 
-@router.get("/patients/{patient_id}/clinical-notes", response_model=List[ClinicalNoteOut])
+@router.get("/patients/{patient_id}/clinical-notes", response_model=List[ClinicalNoteOut], dependencies=[Depends(require_patient_or_clinical)])
 def get_patient_clinical_notes(patient_id: int, db: Session = Depends(get_db)):
     return db.query(ClinicalNote).filter(ClinicalNote.patient_id == patient_id).order_by(ClinicalNote.created_at.desc()).all()

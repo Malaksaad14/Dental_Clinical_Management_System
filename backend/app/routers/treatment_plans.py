@@ -2,7 +2,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session, joinedload
 from app.core.database import get_db
-from app.core.auth_dependencies import clinical_access
+from app.core.auth_dependencies import clinical_access, require_patient_or_clinical
 from app.models.treatment_plan import TreatmentPlan, TreatmentPlanItem
 from app.models.base_entities import Patient, Service, Staff
 from app.schemas.treatment_plan import (
@@ -14,13 +14,9 @@ from app.schemas.treatment_plan import (
     TreatmentPlanItemOut
 )
 
-router = APIRouter(
-    prefix="/treatment-plans",
-    tags=["Treatment Plans"],
-    dependencies=[Depends(clinical_access)],
-)
+router = APIRouter(prefix="/treatment-plans", tags=["Treatment Plans"])
 
-@router.post("", response_model=TreatmentPlanOut, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=TreatmentPlanOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(clinical_access)])
 def create_treatment_plan(plan_in: TreatmentPlanCreate, db: Session = Depends(get_db)):
     """Create a new treatment plan with optional initial procedure items."""
     patient = db.query(Patient).filter(Patient.id == plan_in.patient_id).first()
@@ -62,7 +58,7 @@ def create_treatment_plan(plan_in: TreatmentPlanCreate, db: Session = Depends(ge
     return new_plan
 
 
-@router.get("/patients/{patient_id}", response_model=List[TreatmentPlanOut])
+@router.get("/patients/{patient_id}", response_model=List[TreatmentPlanOut], dependencies=[Depends(require_patient_or_clinical)])
 def get_patient_treatment_plans(patient_id: int, db: Session = Depends(get_db)):
     """List all treatment plans for a specific patient."""
     plans = db.query(TreatmentPlan).options(
@@ -71,7 +67,7 @@ def get_patient_treatment_plans(patient_id: int, db: Session = Depends(get_db)):
     return plans
 
 
-@router.get("/{plan_id}", response_model=TreatmentPlanOut)
+@router.get("/{plan_id}", response_model=TreatmentPlanOut, dependencies=[Depends(clinical_access)])
 def get_treatment_plan_by_id(plan_id: int, db: Session = Depends(get_db)):
     """Get single treatment plan details with all items."""
     plan = db.query(TreatmentPlan).options(
@@ -82,7 +78,7 @@ def get_treatment_plan_by_id(plan_id: int, db: Session = Depends(get_db)):
     return plan
 
 
-@router.patch("/{plan_id}", response_model=TreatmentPlanOut)
+@router.patch("/{plan_id}", response_model=TreatmentPlanOut, dependencies=[Depends(clinical_access)])
 def update_treatment_plan(plan_id: int, plan_update: TreatmentPlanUpdate, db: Session = Depends(get_db)):
     """Update title, status (proposed, in_progress, completed), or notes of a plan."""
     plan = db.query(TreatmentPlan).filter(TreatmentPlan.id == plan_id).first()
@@ -99,7 +95,7 @@ def update_treatment_plan(plan_id: int, plan_update: TreatmentPlanUpdate, db: Se
 
 
 # --- Plan Items (Procedures) ---
-@router.post("/{plan_id}/items", response_model=TreatmentPlanItemOut, status_code=status.HTTP_201_CREATED)
+@router.post("/{plan_id}/items", response_model=TreatmentPlanItemOut, status_code=status.HTTP_201_CREATED, dependencies=[Depends(clinical_access)])
 def add_item_to_plan(plan_id: int, item_in: TreatmentPlanItemCreate, db: Session = Depends(get_db)):
     """Add a new procedure to an existing treatment plan."""
     plan = db.query(TreatmentPlan).filter(TreatmentPlan.id == plan_id).first()
@@ -124,7 +120,7 @@ def add_item_to_plan(plan_id: int, item_in: TreatmentPlanItemCreate, db: Session
     return item
 
 
-@router.patch("/items/{item_id}", response_model=TreatmentPlanItemOut)
+@router.patch("/items/{item_id}", response_model=TreatmentPlanItemOut, dependencies=[Depends(clinical_access)])
 def update_plan_item_status(item_id: int, item_update: TreatmentPlanItemUpdate, db: Session = Depends(get_db)):
     """Update procedure status (e.g. mark as completed), date, or notes."""
     item = db.query(TreatmentPlanItem).filter(TreatmentPlanItem.id == item_id).first()
@@ -152,7 +148,7 @@ def update_plan_item_status(item_id: int, item_update: TreatmentPlanItemUpdate, 
     return item
 
 
-@router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(clinical_access)])
 def delete_plan_item(item_id: int, db: Session = Depends(get_db)):
     """Remove a procedure from a plan."""
     item = db.query(TreatmentPlanItem).filter(TreatmentPlanItem.id == item_id).first()
@@ -163,7 +159,7 @@ def delete_plan_item(item_id: int, db: Session = Depends(get_db)):
     return None
 
 
-@router.delete("/{plan_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{plan_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(clinical_access)])
 def delete_treatment_plan(plan_id: int, db: Session = Depends(get_db)):
     """Delete a treatment plan and all its procedures."""
     plan = db.query(TreatmentPlan).filter(TreatmentPlan.id == plan_id).first()

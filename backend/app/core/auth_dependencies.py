@@ -55,3 +55,15 @@ def own_patient_id(db: Session, user: User) -> int:
     if not patient:
         raise HTTPException(status_code=404, detail="Patient profile not found")
     return patient.id
+
+
+def require_patient_or_clinical(
+    patient_id: int,
+    user: Annotated[User, Depends(current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> User:
+    if user.role == "patient":
+        if own_patient_id(db, user) != patient_id:
+            raise HTTPException(status_code=403, detail="Access denied")
+        return user
+    return clinical_access(user, db)
