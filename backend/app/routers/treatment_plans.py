@@ -2,6 +2,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session, joinedload
 from app.core.database import get_db
+from app.core.auth_dependencies import clinical_access
 from app.models.treatment_plan import TreatmentPlan, TreatmentPlanItem
 from app.models.base_entities import Patient, Service, Staff
 from app.schemas.treatment_plan import (
@@ -13,7 +14,11 @@ from app.schemas.treatment_plan import (
     TreatmentPlanItemOut
 )
 
-router = APIRouter(prefix="/treatment-plans", tags=["Treatment Plans"])
+router = APIRouter(
+    prefix="/treatment-plans",
+    tags=["Treatment Plans"],
+    dependencies=[Depends(clinical_access)],
+)
 
 @router.post("", response_model=TreatmentPlanOut, status_code=status.HTTP_201_CREATED)
 def create_treatment_plan(plan_in: TreatmentPlanCreate, db: Session = Depends(get_db)):

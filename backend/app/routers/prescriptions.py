@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session, joinedload
 from app.core.database import get_db
+from app.core.auth_dependencies import clinical_access
 from app.models.prescription import Prescription, PrescriptionItem
 from app.models.base_entities import Patient, Staff
 from app.schemas.prescription import PrescriptionCreate, PrescriptionOut
@@ -10,7 +11,11 @@ from app.schemas.prescription import PrescriptionCreate, PrescriptionOut
 class PrescriptionUpdate(BaseModel):
     notes: Optional[str] = None
 
-router = APIRouter(prefix="/prescriptions", tags=["Prescriptions"])
+router = APIRouter(
+    prefix="/prescriptions",
+    tags=["Prescriptions"],
+    dependencies=[Depends(clinical_access)],
+)
 
 @router.post("", response_model=PrescriptionOut, status_code=status.HTTP_201_CREATED)
 def create_prescription(rx_in: PrescriptionCreate, db: Session = Depends(get_db)):

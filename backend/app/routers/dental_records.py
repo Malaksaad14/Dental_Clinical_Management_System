@@ -2,6 +2,7 @@ from typing import List, Dict
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
+from app.core.auth_dependencies import clinical_access
 from app.models.dental import ToothRecord, ClinicalNote
 from app.models.base_entities import Patient, Staff
 from app.schemas.dental import (
@@ -12,7 +13,11 @@ from app.schemas.dental import (
     ClinicalNoteOut
 )
 
-router = APIRouter(prefix="/dental", tags=["Dental Records & Charting"])
+router = APIRouter(
+    prefix="/dental",
+    tags=["Dental Records & Charting"],
+    dependencies=[Depends(clinical_access)],
+)
 
 @router.post("/tooth-records", response_model=ToothRecordOut, status_code=status.HTTP_201_CREATED)
 def record_tooth_condition(record_in: ToothRecordCreate, db: Session = Depends(get_db)):
