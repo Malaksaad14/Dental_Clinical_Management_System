@@ -95,6 +95,7 @@ export default function Appointments() {
   const [statusFilter, setStatusFilter] = useState('')
   const [reschedId, setReschedId] = useState<number | null>(null)
   const [reschedSlot, setReschedSlot] = useState('')
+  const [openMenuId, setOpenMenuId] = useState<number | null>(null)
   const reschedAp = appointments.find((a) => a.id === reschedId)
   const update = (name: keyof typeof form, value: string) => setForm((previous) => ({ ...previous, [name]: value }))
   const path = patientMode ? '/appointments/me' : '/appointments'
@@ -245,6 +246,7 @@ export default function Appointments() {
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="">All</option>
           <option value="scheduled">Scheduled</option>
+          <option value="rescheduled">Rescheduled</option>
           <option value="completed">Completed</option>
           <option value="cancelled">Cancelled</option>
           <option value="no_show">No show</option>
@@ -268,11 +270,27 @@ export default function Appointments() {
           <td>{appointment.service_name}</td>
           <td>{fmtDateTime(appointment.start_time)}</td>
           <td><StatusBadge status={appointment.status} /></td>
-          <td>{appointment.status === 'scheduled' && <>
-            <button className="small secondary" onClick={() => { setReschedId(appointment.id); setReschedSlot('') }}>Reschedule</button>
-            <button className="small secondary" onClick={() => cancel(appointment.id)}>Cancel</button>
-            {!patientMode && <button className="small secondary" onClick={() => complete(appointment.id, 'completed')}>Complete</button>}
-          </>}</td>
+          <td style={{ position: 'relative' }}>{(appointment.status === 'scheduled' || appointment.status === 'rescheduled') && (
+            <>
+              <button
+                type="button"
+                aria-label={`Actions for appointment #${appointment.id}`}
+                onClick={() => setOpenMenuId(openMenuId === appointment.id ? null : appointment.id)}
+                style={{ background: '#f1f5f9', border: 'none', borderRadius: 12, padding: '8px 14px', fontSize: 16, fontWeight: 700, lineHeight: 1, cursor: 'pointer', color: '#334155', letterSpacing: 1 }}
+              >
+                ⋯
+              </button>
+              {openMenuId === appointment.id && (
+                <div
+                  style={{ position: 'absolute', right: 12, top: 38, zIndex: 50, background: '#fff', border: '1px solid #cbd5e1', borderRadius: 8, boxShadow: '0 8px 20px rgba(0,0,0,0.12)', minWidth: 140, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+                >
+                  <button type="button" onClick={() => { setOpenMenuId(null); setReschedId(appointment.id); setReschedSlot('') }} style={{ textAlign: 'left', padding: '8px 12px', background: '#fff', border: 'none', cursor: 'pointer', fontSize: 13 }}>Reschedule</button>
+                  <button type="button" onClick={() => { setOpenMenuId(null); cancel(appointment.id) }} style={{ textAlign: 'left', padding: '8px 12px', background: '#fff', border: 'none', cursor: 'pointer', fontSize: 13, color: '#dc2626' }}>Cancel</button>
+                  {!patientMode && <button type="button" onClick={() => { setOpenMenuId(null); complete(appointment.id, 'completed') }} style={{ textAlign: 'left', padding: '8px 12px', background: '#fff', border: 'none', cursor: 'pointer', fontSize: 13, color: '#0e7c7b' }}>Complete</button>}
+                </div>
+              )}
+            </>
+          )}</td>
         </tr>)}</tbody>
       </table></div>
     </div>

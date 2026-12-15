@@ -482,6 +482,7 @@ export default function History({ initialTab }: { initialTab?: 'chart' | 'plans'
             onDeletePrescription={handleDeletePrescription}
             onUpdatePrescription={handleUpdatePrescription}
             readOnly={patientMode}
+            patientAllergies={data?.medical?.allergies || ''}
           />
         </div>
       )}

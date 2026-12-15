@@ -10,7 +10,7 @@ const COMMON_DRUGS = [
   { name: 'Flagyl 500mg (Metronidazole)', dosage: '1 tablet', freq: 'Every 8 hours with meals', dur: '5 days' }
 ];
 
-export default function PrescriptionsList({ prescriptions = /** @type {object[]} */ ([]), onCreatePrescription, onDeletePrescription, onUpdatePrescription, readOnly = false }) {
+export default function PrescriptionsList({ prescriptions = /** @type {object[]} */ ([]), onCreatePrescription, onDeletePrescription, onUpdatePrescription, readOnly = false, patientAllergies = '' }) {
   const [showModal, setShowModal] = useState(false);
   const [editingRx, setEditingRx] = useState(null);
   const [editNotes, setEditNotes] = useState('');
@@ -19,6 +19,30 @@ export default function PrescriptionsList({ prescriptions = /** @type {object[]}
     { drug_name: 'Amoxicillin 500mg', dosage: '1 capsule', frequency: 'Every 8 hours', duration: '5 days' }
   ]);
   const [submitting, setSubmitting] = useState(false);
+
+  const allergyWarnings = (() => {
+    const raw = (patientAllergies || '').toLowerCase();
+    if (!raw.trim() || raw.includes('none')) return [];
+    const crossMap = {
+      penicillin: ['amoxicillin', 'augmentin', 'ampicillin', 'penicillin'],
+      nsaid: ['ibuprofen', 'cataflam', 'diclofenac', 'naproxen'],
+      sulfa: ['sulfamethoxazole', 'bactrim'],
+    };
+    const tokens = raw.split(/[,;]+/).map((t) => t.trim()).filter(Boolean);
+    const hits = [];
+    for (const m of meds) {
+      const drug = (m.drug_name || '').toLowerCase();
+      if (!drug) continue;
+      for (const tok of tokens) {
+        const matchedKey = Object.keys(crossMap).find((k) => tok.includes(k));
+        const related = matchedKey ? crossMap[matchedKey] : [tok];
+        if (related.some((kw) => drug.includes(kw))) {
+          hits.push(`${m.drug_name} (patient allergy: ${tok})`);
+        }
+      }
+    }
+    return hits;
+  })();
 
   const handleAddMed = () => {
     setMeds([...meds, { drug_name: '', dosage: '1 tablet', frequency: 'Every 8 hours', duration: '5 days' }]);
@@ -184,6 +208,11 @@ export default function PrescriptionsList({ prescriptions = /** @type {object[]}
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              {allergyWarnings.length > 0 && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-300 text-red-800 text-sm">
+                  <strong>Allergy Alert:</strong> {allergyWarnings.join(' · ')}. Please verify before prescribing.
+                </div>
+              )}
               {/* Quick Drug Buttons */}
               <div>
                 <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1.5">Common Dental Drugs:</span>

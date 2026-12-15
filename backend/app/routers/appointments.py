@@ -71,7 +71,7 @@ def validate_slot(
         raise HTTPException(status_code=409, detail="Dentist is unavailable at the selected time")
 
     query = select(Appointment).where(
-        Appointment.status == "scheduled",
+        Appointment.status.in_(("scheduled", "rescheduled")),
         Appointment.start_time < end,
         Appointment.end_time > start,
     )
@@ -115,7 +115,7 @@ def staff_book(body: StaffBookingIn, user: Annotated[User, Depends(allow_roles("
 def my_appointments(
     user: Annotated[User, Depends(allow_roles("patient"))],
     db: Annotated[Session, Depends(get_db)],
-    status: str | None = Query(None, pattern="^(scheduled|completed|cancelled|no_show)$"),
+    status: str | None = Query(None, pattern="^(scheduled|rescheduled|completed|cancelled|no_show)$"),
 ):
     if user.role != "patient":
         raise HTTPException(status_code=400, detail="Admin/staff use GET /appointments")
@@ -154,7 +154,7 @@ def available_slots(
     day_start = datetime.combine(day, time.min, tzinfo=CAIRO).astimezone(UTC)
     day_end = day_start + timedelta(days=1)
     booked = db.scalars(select(Appointment).where(
-        Appointment.status == "scheduled",
+        Appointment.status.in_(("scheduled", "rescheduled")),
         Appointment.dentist_id == dentist_id,
         Appointment.start_time < day_end,
         Appointment.end_time > day_start,
@@ -186,7 +186,7 @@ def cancel_mine(appointment_id: int, user: Annotated[User, Depends(current_user)
         raise HTTPException(status_code=404, detail="Appointment not found")
     if user.role == "patient" and ap.patient_id != own_patient_id(db, user):
         raise HTTPException(status_code=404, detail="Appointment not found")
-    if ap.status != "scheduled" or (ap.start_time.replace(tzinfo=UTC) if ap.start_time.tzinfo is None else ap.start_time) <= datetime.now(UTC):
+    if ap.status not in ("scheduled", "rescheduled") or (ap.start_time.replace(tzinfo=UTC) if ap.start_time.tzinfo is None else ap.start_time) <= datetime.now(UTC):
         raise HTTPException(status_code=409, detail="Only future scheduled appointments may be cancelled")
     ap.status = "cancelled"
     db.commit()
@@ -202,7 +202,7 @@ def update_status(
     ap = db.get(Appointment, appointment_id)
     if not ap:
         raise HTTPException(status_code=404, detail="Appointment not found")
-    if ap.status != "scheduled":
+    if ap.status not in ("scheduled", "rescheduled"):
         raise HTTPException(status_code=409, detail="Only scheduled appointments may change status")
     if body.status == "scheduled":
         return appointment_out(db, ap)
@@ -226,7 +226,7 @@ def reschedule(
     elif user.role not in ("admin", "clinical_staff"):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     old_start = ap.start_time.replace(tzinfo=UTC) if ap.start_time.tzinfo is None else ap.start_time
-    if ap.status != "scheduled" or old_start <= datetime.now(UTC):
+    if ap.status not in ("scheduled", "rescheduled") or old_start <= datetime.now(UTC):
         raise HTTPException(status_code=409, detail="Only future scheduled appointments may be rescheduled")
 
     dentist, service, start, end, chair = validate_slot(
@@ -236,6 +236,7 @@ def reschedule(
     ap.chair_id = chair.id
     ap.start_time = start
     ap.end_time = end
+    ap.status = "rescheduled"
     db.commit()
     return appointment_out(db, ap)
 
@@ -245,7 +246,7 @@ def patient_history(
     patient_id: int,
     user: Annotated[User, Depends(allow_roles("clinical_staff"))],
     db: Annotated[Session, Depends(get_db)],
-    status: str | None = Query(None, pattern="^(scheduled|completed|cancelled|no_show)$"),
+    status: str | None = Query(None, pattern="^(scheduled|rescheduled|completed|cancelled|no_show)$"),
 ):
     q = select(Appointment).where(Appointment.patient_id == patient_id)
     if status:
