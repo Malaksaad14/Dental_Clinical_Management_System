@@ -32,6 +32,7 @@ function userNavigation(role: string | undefined, staffType: string | null | und
     { path:'/imaging',label:'Imaging & CDSS',icon:'scan' },
     { path:'/radiology',label:'Imaging requests',icon:'file' },
     { path:'/hl7-exchange',label:'HL7 patient exchange',icon:'clipboard' },
+    { path:'/hl7-comm',label:'HL7 communication',icon:'activity' },
   ] }]
   const office: NavigationGroup[] = [{ heading: 'FRONT DESK', items: [
     { path:'',label:'Overview',icon:'dashboard' },
