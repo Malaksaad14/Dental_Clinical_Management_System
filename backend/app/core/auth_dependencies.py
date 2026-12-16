@@ -44,7 +44,7 @@ def clinical_access(user: Annotated[User, Depends(current_user)], db: Annotated[
     if user.role == "admin":
         return user
     staff = db.query(Staff).filter(Staff.user_id == user.id).first()
-    if user.role != "clinical_staff" or not staff or staff.staff_type == "receptionist":
+    if user.role != "clinical_staff" or not staff or staff.staff_type != "dentist":
         raise HTTPException(status_code=403, detail="Clinical access required")
     return user
 

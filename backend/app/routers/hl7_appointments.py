@@ -13,10 +13,17 @@ from app.core.deps import allow_roles
 from app.db.database import get_db
 from app.services.hl7_appointment_exchange import build_appointment_samples, export_appointment_message
 
+from app.core.clinic_permissions import require_staff_type
+from app.core.deps import current_user
+from app.models import User
+
+def _scheduling_hl7_access(user: Annotated[User, Depends(current_user)], db: Annotated[Session, Depends(get_db)]):
+    require_staff_type(db, user, 'assistant', 'receptionist')
+
 router = APIRouter(
     prefix="/hl7/appointments",
     tags=["HL7 appointment exchange"],
-    dependencies=[Depends(allow_roles("clinical_staff"))],
+    dependencies=[Depends(_scheduling_hl7_access)],
 )
 
 

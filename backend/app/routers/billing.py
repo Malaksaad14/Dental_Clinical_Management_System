@@ -12,6 +12,8 @@ from app.models import Appointment, Invoice, Patient, Payment, TreatmentPlan, Us
 from app.schemas.billing import BillingSummary, InvoiceCreate, InvoiceOut, PaymentCreate
 from app.services import billing_service as billing
 
+from app.core.clinic_permissions import require_staff_type
+
 router = APIRouter(prefix="/invoices", tags=["Billing"])
 
 staff_only = allow_roles("clinical_staff")  # admins are always allowed by allow_roles
@@ -57,6 +59,7 @@ def _lock_invoice(db: Session, invoice_id: int) -> Invoice:
 
 @router.post("", response_model=InvoiceOut, status_code=status.HTTP_201_CREATED)
 def create_invoice(data: InvoiceCreate, db: Session = Depends(get_db), user: User = Depends(staff_only)):
+    require_staff_type(db, user, "assistant", "receptionist")
     if not db.get(Patient, data.patient_id):
         raise HTTPException(status_code=404, detail="Patient not found")
     if data.treatment_plan_id:
@@ -67,6 +70,9 @@ def create_invoice(data: InvoiceCreate, db: Session = Depends(get_db), user: Use
         appt = db.get(Appointment, data.appointment_id)
         if not appt or appt.patient_id != data.patient_id:
             raise HTTPException(status_code=400, detail="Appointment not found for this patient")
+        if db.query(Invoice.id).filter(Invoice.appointment_id == data.appointment_id,
+                                       Invoice.status != 'cancelled').first():
+            raise HTTPException(status_code=409, detail='This appointment already has an active invoice')
 
     invoice = Invoice(
         invoice_number=billing.temp_invoice_number(),
@@ -99,6 +105,7 @@ def list_invoices(
     db: Session = Depends(get_db),
     user: User = Depends(staff_only),
 ):
+    require_staff_type(db, user, "assistant", "receptionist")
     q = db.query(Invoice).options(joinedload(Invoice.items), joinedload(Invoice.payments))
     if patient_id:
         q = q.filter(Invoice.patient_id == patient_id)
@@ -125,7 +132,8 @@ def my_invoices(db: Session = Depends(get_db), user: User = Depends(patient_only
 
 @router.get("/summary", response_model=BillingSummary)
 def billing_summary(db: Session = Depends(get_db), user: User = Depends(staff_only)):
-    """Read-only totals for the reporting module."""
+    """Read-only totals for authorized billing staff."""
+    require_staff_type(db, user, "assistant", "receptionist")
     invoiced = db.query(func.coalesce(func.sum(Invoice.total), 0)).filter(Invoice.status != "cancelled").scalar()
     collected = (
         db.query(func.coalesce(func.sum(Payment.amount), 0))
@@ -144,6 +152,8 @@ def billing_summary(db: Session = Depends(get_db), user: User = Depends(staff_on
 
 @router.get("/{invoice_id}", response_model=InvoiceOut)
 def get_invoice(invoice_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    if user.role != "patient":
+        require_staff_type(db, user, "assistant", "receptionist")
     return _visible_invoice(db, user, invoice_id)
 
 
@@ -152,9 +162,10 @@ def pay_invoice(
     invoice_id: int,
     data: PaymentCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(allow_roles("clinical_staff", "patient")),
+    user: User = Depends(staff_only),
 ):
-    # Same visibility rule as reading; patients can only pay their own invoices.
+    require_staff_type(db, user, "assistant", "receptionist")
+    # Staff-only recording of confirmed payment; no self-attestation by patients.
     _visible_invoice(db, user, invoice_id)
     # Lock and re-read so two simultaneous payments can't overpay the invoice.
     invoice = _lock_invoice(db, invoice_id)
@@ -165,6 +176,7 @@ def pay_invoice(
 
 @router.post("/{invoice_id}/cancel", response_model=InvoiceOut)
 def cancel_invoice(invoice_id: int, db: Session = Depends(get_db), user: User = Depends(staff_only)):
+    require_staff_type(db, user, "assistant", "receptionist")
     invoice = _lock_invoice(db, invoice_id)
     if invoice.amount_paid > 0:
         raise HTTPException(status_code=409, detail="Invoice has payments and cannot be cancelled")

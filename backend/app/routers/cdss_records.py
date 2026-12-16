@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.core.auth_dependencies import clinical_access, current_user, own_patient_id
+from app.core.clinic_permissions import patient_access
 from app.db.database import get_db
 from app.models import CdssAnalysis, ImagingStudy, Patient, User
 from app.schemas.imaging import FindingOut
@@ -60,6 +61,7 @@ def _analyses_for(db: Session, patient_id: int, for_patient: bool) -> list[Patie
 def patient_analyses(patient_id: int, user: Clinician, db: DB):
     if not db.get(Patient, patient_id):
         raise HTTPException(404, "Patient not found")
+    patient_access(db, user, patient_id)
     return _analyses_for(db, patient_id, for_patient=False)
 
 

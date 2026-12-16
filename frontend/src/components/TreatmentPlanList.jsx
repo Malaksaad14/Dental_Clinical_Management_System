@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import VoiceDictationButton from './VoiceDictationButton';
 import { Plus, CheckCircle, Clock, AlertCircle, ChevronDown, ChevronUp, FileText, Check, Trash2, Edit2, X } from 'lucide-react';
 
 const DENTAL_SERVICES = [
@@ -11,7 +12,7 @@ const DENTAL_SERVICES = [
   { id: 7, code: 'D7140', name: 'Simple Tooth Extraction', price: 400 },
 ];
 
-export default function TreatmentPlanList({ plans = [], onCreatePlan, onUpdateItemStatus, onDeletePlan, onUpdatePlan, readOnly = false, prefilledPlan = null, onClearPrefilledPlan = null }) {
+export default function TreatmentPlanList({ plans = /** @type {any[]} */ ([]), onCreatePlan, onUpdateItemStatus, onDeletePlan, onUpdatePlan, readOnly = false, enableVoice = false, prefilledPlan = null, onClearPrefilledPlan = /** @type {(() => void) | null} */ (null) }) {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingPlan, setEditingPlan] = useState(null);
   const [editTitle, setEditTitle] = useState('');
@@ -280,6 +281,7 @@ export default function TreatmentPlanList({ plans = [], onCreatePlan, onUpdateIt
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                   Plan Title
                 </label>
+                {enableVoice && <VoiceDictationButton label="Plan title" onAppend={(text) => setTitle((prev) => [prev, text].filter(Boolean).join(' '))} />}
                 <input
                   type="text"
                   required
@@ -294,6 +296,7 @@ export default function TreatmentPlanList({ plans = [], onCreatePlan, onUpdateIt
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                   Clinical Overview Notes
                 </label>
+                {enableVoice && <VoiceDictationButton label="Clinical overview notes" onAppend={(text) => setNotes((prev) => [prev, text].filter(Boolean).join(' '))} />}
                 <textarea
                   rows="2"
                   value={notes}
@@ -395,6 +398,7 @@ export default function TreatmentPlanList({ plans = [], onCreatePlan, onUpdateIt
             <form onSubmit={handleEditSubmit} className="p-6 space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">Plan Title</label>
+                {enableVoice && <VoiceDictationButton label="Edit plan title" onAppend={(text) => setEditTitle((prev) => [prev, text].filter(Boolean).join(' '))} />}
                 <input
                   type="text"
                   value={editTitle}
@@ -420,6 +424,7 @@ export default function TreatmentPlanList({ plans = [], onCreatePlan, onUpdateIt
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">Clinical Notes</label>
+                {enableVoice && <VoiceDictationButton label="Edit plan clinical notes" onAppend={(text) => setEditNotes((prev) => [prev, text].filter(Boolean).join(' '))} />}
                 <textarea
                   rows="3"
                   value={editNotes}

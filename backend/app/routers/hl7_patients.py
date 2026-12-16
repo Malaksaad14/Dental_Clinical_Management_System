@@ -5,6 +5,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.deps import clinical_access
+from app.core.clinic_permissions import patient_access
+from app.core.deps import current_user
+from app.models import User
 from app.db.database import get_db
 from app.services.hl7_patient_exchange import PatientExchangeSummary, load_patient_summary
 from app.services.hl7_patient_message import export_message, receive_message
@@ -18,7 +21,8 @@ class Envelope(BaseModel):
 
 
 @router.get("/{patient_id}/export", response_model=Envelope)
-def export(patient_id: int, db: Annotated[Session, Depends(get_db)]):
+def export(patient_id: int, db: Annotated[Session, Depends(get_db)], user: Annotated[User, Depends(current_user)]):
+    patient_access(db, user, patient_id)
     patient = load_patient_summary(db, patient_id)
     if patient is None:
         raise HTTPException(404, "Patient not found.")
@@ -26,7 +30,8 @@ def export(patient_id: int, db: Annotated[Session, Depends(get_db)]):
 
 
 @router.post("/{patient_id}/receive", response_model=PatientExchangeSummary)
-def receive(patient_id: int, body: Envelope, db: Annotated[Session, Depends(get_db)]):
+def receive(patient_id: int, body: Envelope, db: Annotated[Session, Depends(get_db)], user: Annotated[User, Depends(current_user)]):
+    patient_access(db, user, patient_id)
     try:
         data = receive_message(body.message)
     except ValueError as exc:

@@ -1,6 +1,5 @@
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
-import { canExchange } from './ExchangeWorkspace'
 import Icon, { type IconName } from '../components/Icon'
 
 type ActionCard = { title: string; description: string; href: string; icon: IconName; tone: string; label: string }
@@ -12,26 +11,33 @@ export default function Dashboard() {
   const isPatient = role === 'patient'
   const isAdmin = role === 'admin'
 
+  const doctor = user?.staff_type === 'dentist'
+  const radiologist = user?.staff_type === 'radiologist'
+  const office = user?.staff_type === 'assistant' || user?.staff_type === 'receptionist'
   const cards: ActionCard[] = isPatient ? [
-    { title: 'Book an appointment', description: 'View doctors’ working hours and arrange your next visit.', href: '/appointments', icon: 'calendar', tone: 'teal', label: 'Booking' },
-    { title: 'Medical history', description: 'Access your dental and medical history in one place.', href: '/history', icon: 'clipboard', tone: 'blue', label: 'Records' },
-    { title: 'My profile', description: 'Review and update your personal contact details.', href: '/profile', icon: 'users', tone: 'violet', label: 'Account' },
-    { title: 'Billing & treatment', description: 'Billing and treatment modules will connect as they become available.', href: '/billing', icon: 'credit-card', tone: 'orange', label: 'Coming together' },
+    { title:'My appointments',description:'Review and manage upcoming visits.',href:'/appointments',icon:'calendar',tone:'teal',label:'Visits' },
+    { title:'My medical record',description:'Your clinical history and care plan.',href:'/history',icon:'clipboard',tone:'blue',label:'Health records' },
+    { title:'My bills',description:'View paid invoices and outstanding balances.',href:'/billing',icon:'credit-card',tone:'orange',label:'Finances' },
+  ] : radiologist ? [
+    { title:'Radiology worklist',description:'View assigned exam requests, patient details and upload results.',href:'/radiology',icon:'scan',tone:'teal',label:'Exams' },
+    { title:'Imaging history',description:'Review the patient’s previous scans by date.',href:'/imaging',icon:'file',tone:'blue',label:'Images' },
+  ] : doctor ? [
+    { title:'My appointments',description:'Only patients with appointments assigned to your account.',href:'/appointments',icon:'calendar',tone:'teal',label:'Schedule' },
+    { title:'My patients',description:'Clinical charts, plans and prescriptions.',href:'/history',icon:'clipboard',tone:'blue',label:'Medical records' },
+    { title:'DICOM & CDSS',description:'Review prior scans and clinician-reviewed AI findings.',href:'/imaging',icon:'scan',tone:'violet',label:'Imaging' },
+    { title:'Order an X-ray',description:'Send an examination request to the radiology worklist.',href:'/radiology',icon:'file',tone:'orange',label:'Orders' },
+  ] : office ? [
+    { title:'Clinic appointments',description:'Book, cancel and reschedule visits.',href:'/appointments',icon:'calendar',tone:'teal',label:'Schedule' },
+    { title:'Register patient',description:'Create patient account and contact record.',href:'/patients/new',icon:'user-plus',tone:'blue',label:'Registration' },
+    { title:'Billing & payments',description:'Collect confirmed payments against completed services.',href:'/billing',icon:'credit-card',tone:'orange',label:'Cashier' },
+    { title:'HL7 scheduling',description:'Exchange SIU appointment messages.',href:'/hl7-appointments',icon:'activity',tone:'violet',label:'Interoperability' },
   ] : [
-    { title: 'Appointments', description: 'Schedule patient visits and review dentists’ working hours.', href: '/appointments', icon: 'calendar', tone: 'teal', label: 'Scheduling' },
-    { title: 'Patient directory', description: 'Find patient profiles and manage clinic records.', href: '/patients', icon: 'users', tone: 'blue', label: 'Patients' },
-    { title: 'Register a patient', description: 'Create a secure login for a new patient.', href: '/patients/new', icon: 'user-plus', tone: 'violet', label: 'Registration' },
-    ...(isAdmin ? [
-      { title: 'Doctor schedules', description: 'Configure weekly availability, services, and chairs.', href: '/catalog', icon: 'doctor' as IconName, tone: 'orange', label: 'Clinic setup' },
-    ] : []),
+    { title:'Appointments',description:'Clinic-wide bookings and doctor schedules.',href:'/appointments',icon:'calendar',tone:'teal',label:'Schedule' },
+    { title:'Patients',description:'Manage patient accounts and clinical records.',href:'/patients',icon:'users',tone:'blue',label:'Directory' },
+    { title:'Radiology orders',description:'Monitor requests and their results.',href:'/radiology',icon:'scan',tone:'violet',label:'Imaging' },
+    { title:'Billing',description:'Invoices and patient payments.',href:'/billing',icon:'credit-card',tone:'orange',label:'Financials' },
+    { title:'Clinic setup',description:'Doctor schedules, services and chairs.',href:'/catalog',icon:'settings',tone:'blue',label:'Admin' },
   ]
-
-  if (canExchange(user)) {
-    cards.push({ title: 'HL7 Patient Exchange', description: 'Exchange patient details and a clinical summary.', href: '/hl7-exchange', icon: 'clipboard', tone: 'blue', label: 'Interoperability' })
-  }
-  if (!isPatient) {
-    cards.push({ title: 'HL7 Communication Service', description: 'Validate and route HL7 v2.5.1 patient and appointment messages with ACK.', href: '/hl7-comm', icon: 'activity', tone: 'teal', label: 'HL7 Router' })
-  }
 
   const heading = isPatient ? 'Your care, all in one place.' : isAdmin ? 'Your clinic, clearly organized.' : 'A smoother day starts here.'
   const greeting = isPatient ? 'PATIENT PORTAL' : isAdmin ? 'ADMIN DASHBOARD' : 'STAFF WORKSPACE'

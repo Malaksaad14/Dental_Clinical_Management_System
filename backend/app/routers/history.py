@@ -10,6 +10,8 @@ from app.core.schemas import HistoryIn, HistoryOut, ToothIn, ToothOut
 from app.db.database import get_db
 from app.models import MedicalHistory, Patient, Staff, ToothRecord, User
 
+from app.core.clinic_permissions import patient_access
+
 router = APIRouter(prefix="/history", tags=["Medical & Dental History"])
 
 
@@ -31,6 +33,7 @@ def my_history(user: Annotated[User, Depends(allow_roles("patient"))], db: Annot
 
 @router.get("/patients/{patient_id}")
 def staff_history(patient_id: int, user: Annotated[User, Depends(clinical_access)], db: Annotated[Session, Depends(get_db)]):
+    patient_access(db, user, patient_id)
     return read_history(db, patient_id)
 
 
@@ -40,6 +43,7 @@ def write_medical(
     user: Annotated[User, Depends(clinical_access)],
     db: Annotated[Session, Depends(get_db)],
 ):
+    patient_access(db, user, patient_id, write=True)
     if not db.get(Patient, patient_id):
         raise HTTPException(status_code=404, detail="Patient not found")
     record = db.scalar(select(MedicalHistory).where(MedicalHistory.patient_id == patient_id))
@@ -62,6 +66,7 @@ def write_tooth(
 ):
     if not db.get(Patient, patient_id):
         raise HTTPException(status_code=404, detail="Patient not found")
+    patient_access(db, user, patient_id, write=True)
     if user.role == "admin":
         if body.recorded_by is None:
             raise HTTPException(status_code=422, detail="Admin must select a clinical staff author")

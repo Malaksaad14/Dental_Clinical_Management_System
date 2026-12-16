@@ -15,6 +15,8 @@ export function PatientsDirectory() {
   const load = () => api.get<Patient[]>('/patients').then(r => setRows(r.data)).catch(e => setError(messageFromError(e)))
   useEffect(() => { void load() }, [])
   const base = user?.role === 'admin' ? '/admin' : '/staff'
+  const canRegister = user?.role === 'admin' || user?.staff_type === 'assistant' || user?.staff_type === 'receptionist'
+  const canOpenRecords = user?.role === 'admin' || user?.staff_type === 'dentist'
 
   async function toggle(patient: Patient) {
     setOpenMenuId(null)
@@ -38,9 +40,9 @@ export function PatientsDirectory() {
         <div className="page-heading" style={{ marginBottom: 0 }}>
           <h1>Patients</h1>
         </div>
-        <Link className="small primary link-button" to={`${base}/patients/new`} style={{ textDecoration: 'none', padding: '9px 14px' }}>
+        {canRegister && <Link className="small primary link-button" to={`${base}/patients/new`} style={{ textDecoration: 'none', padding: '9px 14px' }}>
           + Create patient
-        </Link>
+        </Link>}
       </div>
 
       <div className="panel" style={{ padding: 20 }}>
@@ -86,9 +88,11 @@ export function PatientsDirectory() {
                           {initial}
                         </span>
                         <div>
-                          <Link to={`${base}/history`} style={{ fontWeight: 600, textDecoration: 'none' }}>
-                            {p.first_name} {p.last_name}
-                          </Link>
+                          {canOpenRecords ? (
+                            <Link to={`${base}/history?patient_id=${p.id}`} style={{ fontWeight: 600, textDecoration: 'none' }}>
+                              {p.first_name} {p.last_name}
+                            </Link>
+                          ) : <strong>{p.first_name} {p.last_name}</strong>}
                           <div className="hint" style={{ fontSize: 12, margin: 0 }}>
                             {p.email} · ID {p.id}
                           </div>
@@ -98,9 +102,15 @@ export function PatientsDirectory() {
                     <td>{p.phone || '—'}</td>
                     <td style={{ textAlign: 'center', position: 'relative', width: '1%', whiteSpace: 'nowrap' }}>
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                        <Link className="small primary" to={`${base}/appointments?patient_id=${p.id}`} style={{ textDecoration: 'none' }}>
-                          Book
-                        </Link>
+                        {canRegister ? (
+                          <Link className="small primary" to={`${base}/appointments?patient_id=${p.id}`} style={{ textDecoration: 'none' }}>
+                            Book
+                          </Link>
+                        ) : canOpenRecords ? (
+                          <Link className="small primary" to={`${base}/history?patient_id=${p.id}`} style={{ textDecoration: 'none' }}>
+                            Clinical record
+                          </Link>
+                        ) : null}
                         {hasMenu && (
                           <button
                             type="button"

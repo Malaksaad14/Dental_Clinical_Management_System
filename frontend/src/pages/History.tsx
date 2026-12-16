@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
 import { api, messageFromError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import VoiceDictationButton from '../components/VoiceDictationButton'
 import type { HistoryData, Patient } from '../types'
 // @ts-ignore
 import DentalChart from '../components/DentalChart'
@@ -15,11 +16,13 @@ const emptyHistory = { conditions: '', allergies: '', current_medications: '', d
 export default function History({ initialTab }: { initialTab?: 'chart' | 'plans' | 'prescriptions' | 'medical' }) {
   const { user } = useAuth()
   const location = useLocation()
+  const linkedPatient = new URLSearchParams(location.search).get('patient_id')
   const patientMode = user?.role === 'patient'
-  const clinical = user?.role === 'admin' || (user?.role === 'clinical_staff' && user.staff_type !== 'receptionist')
+  const clinical = user?.role === 'admin' || (user?.role === 'clinical_staff' && user.staff_type === 'dentist')
+  const enableVoice = false
 
   const [patients, setPatients] = useState<Patient[]>([])
-  const [patientId, setPatientId] = useState('')
+  const [patientId, setPatientId] = useState(linkedPatient || '')
   const [currentPatient, setCurrentPatient] = useState<Patient | null>(null)
   const [activeTab, setActiveTab] = useState<'chart' | 'plans' | 'prescriptions' | 'medical'>(initialTab || 'chart')
 
@@ -60,14 +63,20 @@ export default function History({ initialTab }: { initialTab?: 'chart' | 'plans'
       api.get<Patient[]>('/patients')
         .then((r) => {
           setPatients(r.data)
-          if (r.data.length > 0 && !patientId) {
-            setPatientId(String(r.data[0].id))
-            setCurrentPatient(r.data[0])
+          // Never silently open a different patient's record when a requested ID is unavailable.
+          const wanted = linkedPatient ? r.data.find(p => String(p.id) === linkedPatient) : r.data[0]
+          if (wanted) {
+            setPatientId(String(wanted.id))
+            setCurrentPatient(wanted)
+          } else {
+            setPatientId('')
+            setCurrentPatient(null)
+            if (linkedPatient) setError('This patient is not in your accessible patient list.')
           }
         })
         .catch((err) => setError(messageFromError(err)))
     }
-  }, [patientMode])
+  }, [patientMode, linkedPatient])
 
   // Update current patient object when patientId changes in dropdown
   const handleSelectPatient = (idStr: string) => {
@@ -453,6 +462,7 @@ export default function History({ initialTab }: { initialTab?: 'chart' | 'plans'
             onDeleteRecord={handleDeleteToothRecord}
             onAddToPlan={handleAddToPlan}
             readOnly={patientMode}
+            enableVoice={enableVoice}
           />
         </div>
       )}
@@ -467,6 +477,7 @@ export default function History({ initialTab }: { initialTab?: 'chart' | 'plans'
             onDeletePlan={handleDeletePlan}
             onUpdatePlan={handleUpdatePlan}
             readOnly={patientMode}
+            enableVoice={enableVoice}
             prefilledPlan={prefilledPlan}
             onClearPrefilledPlan={() => setPrefilledPlan(null)}
           />
@@ -483,6 +494,7 @@ export default function History({ initialTab }: { initialTab?: 'chart' | 'plans'
             onUpdatePrescription={handleUpdatePrescription}
             readOnly={patientMode}
             patientAllergies={data?.medical?.allergies || ''}
+            enableVoice={enableVoice}
           />
         </div>
       )}
@@ -554,7 +566,10 @@ export default function History({ initialTab }: { initialTab?: 'chart' | 'plans'
                     { key: 'dental_history', label: 'Dental History', placeholder: 'e.g. Previous root canal on #19, extraction...' },
                   ] as const).map(({ key, label, placeholder }) => (
                     <label key={key} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      {label}
+                      <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, justifyContent: 'space-between' }}>
+                        <span>{label}</span>
+                        {enableVoice && <VoiceDictationButton label={label} onAppend={(text) => setFields((prev) => ({ ...prev, [key]: [prev[key], text].filter(Boolean).join(' ') }))} />}
+                      </span>
                       <textarea
                         rows={3}
                         placeholder={placeholder}

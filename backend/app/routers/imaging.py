@@ -6,9 +6,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.auth_dependencies import clinical_access, current_user, own_patient_id
+from app.core.clinic_permissions import patient_access, require_staff_type, staff_type
+from app.models.radiology import RadiologyOrder
 from app.db.database import get_db
 from app.models import (CdssAnalysis, CdssFinding, ImagingStudy, Patient, Service, Staff,
                         TreatmentPlan, TreatmentPlanItem, User)
@@ -33,13 +36,42 @@ CurrentUser = Annotated[User, Depends(current_user)]
 Clinician = Annotated[User, Depends(clinical_access)]
 DB = Annotated[Session, Depends(get_db)]
 
+def imaging_uploader(user: CurrentUser, db: DB) -> User:
+    require_staff_type(db, user, "dentist", "radiologist")
+    return user
+
+ImagingUploader = Annotated[User, Depends(imaging_uploader)]
+
+def validate_upload_order(db: Session, user: User, patient_id: int, order_id: int | None) -> RadiologyOrder | None:
+    kind = require_staff_type(db, user, "dentist", "radiologist")
+    if kind == "radiologist" and order_id is None:
+        raise HTTPException(422, "Radiologist must select a pending radiology order")
+    if order_id is None:
+        patient_access(db, user, patient_id, write=True)
+        return None
+    order = db.query(RadiologyOrder).filter(RadiologyOrder.id == order_id).with_for_update().first()
+    if not order or order.patient_id != patient_id:
+        raise HTTPException(404, "Order not found for selected patient")
+    if order.status != "pending":
+        raise HTTPException(409, "Order has already been completed or cancelled")
+    if kind == "dentist" and user.role != "admin" and order.requested_by != user.id:
+        raise HTTPException(404, "Order not found")
+    return order
+
+def complete_upload_order(db: Session, order: RadiologyOrder | None, user: User, study: ImagingStudy):
+    if order:
+        order.study_id = study.id
+        order.status = "completed"
+        order.completed_by = user.id
+        order.completed_at = datetime.now(timezone.utc)
+
+
 
 def _get_study(db: Session, user: User, study_id: int) -> ImagingStudy:
     study = db.get(ImagingStudy, study_id)
     if not study:
         raise HTTPException(404, "Study not found")
-    if user.role == "patient" and study.patient_id != own_patient_id(db, user):
-        raise HTTPException(404, "Study not found")   # 404, not 403, so ids don't leak
+    patient_access(db, user, study.patient_id, imaging=True)
     return study
 
 
@@ -52,12 +84,14 @@ def _analysis_out(a: CdssAnalysis, user: User) -> AnalysisOut:
 
 # ---------------- Imaging ----------------
 @router.post("/imaging/studies", response_model=StudyOut, status_code=201)
-async def upload_study(user: Clinician, db: DB,
+async def upload_study(user: ImagingUploader, db: DB,
                        patient_id: Annotated[int, Form()],
                        region: Annotated[str, Form()] = "panoramic",
+                       order_id: Annotated[int | None, Form()] = None,
                        file: UploadFile = File(...)):
     if not db.get(Patient, patient_id):
         raise HTTPException(404, "Patient not found")
+    order = validate_upload_order(db, user, patient_id, order_id)
     if region not in REGIONS:
         raise HTTPException(400, f"region must be one of {sorted(REGIONS)}")
     name = file.filename or "upload"
@@ -84,19 +118,23 @@ async def upload_study(user: Clinician, db: DB,
         original_filename=name, original_path=original.name, preview_path=preview.name,
         width=processed.width, height=processed.height, dicom_meta=processed.metadata)
     db.add(study)
+    db.flush()
+    complete_upload_order(db, order, user, study)
     db.commit()
     db.refresh(study)
     return study
 
 
 @router.post("/imaging/series", response_model=StudyOut, status_code=201)
-async def upload_series(user: Clinician, db: DB,
+async def upload_series(user: ImagingUploader, db: DB,
                         patient_id: Annotated[int, Form()],
                         region: Annotated[str, Form()] = "ct",
+                        order_id: Annotated[int | None, Form()] = None,
                         files: list[UploadFile] = File(...)):
     """Upload many DICOM slices of one scan; they are stacked into a 3D volume (MPR + volume rendering)."""
     if not db.get(Patient, patient_id):
         raise HTTPException(404, "Patient not found")
+    order = validate_upload_order(db, user, patient_id, order_id)
     if region not in REGIONS:
         raise HTTPException(400, f"region must be one of {sorted(REGIONS)}")
     if len(files) < 3:
@@ -148,8 +186,17 @@ def list_studies(user: CurrentUser, db: DB, patient_id: int | None = None):
     if user.role == "patient":
         patient_id = own_patient_id(db, user)
     elif user.role == "clinical_staff":
-        clinical_access(user, db)          # blocks receptionists
+        kind = require_staff_type(db, user, "dentist", "radiologist")
+        if kind == "dentist":
+            # Dentist can only view imaging of patients assigned by appointment.
+            from app.models import Appointment, Staff
+            staff_id = db.scalar(select(Staff.id).where(Staff.user_id == user.id))
+            permitted = select(Appointment.patient_id).where(Appointment.dentist_id == staff_id)
+        else:
+            permitted = select(RadiologyOrder.patient_id)
     q = db.query(ImagingStudy)
+    if user.role == 'clinical_staff':
+        q = q.filter(ImagingStudy.patient_id.in_(permitted))
     if patient_id is not None:
         q = q.filter(ImagingStudy.patient_id == patient_id)
     return q.order_by(ImagingStudy.created_at.desc()).all()
@@ -252,6 +299,7 @@ def delete_annotation(annotation_id: int, user: Clinician, db: DB):
     ann = db.get(ImagingAnnotation, annotation_id)
     if not ann:
         raise HTTPException(404, "Annotation not found")
+    _get_study(db, user, ann.study_id)
     db.delete(ann)
     db.commit()
     return None
@@ -281,6 +329,7 @@ async def save_snapshot(study_id: int, user: Clinician, db: DB,
 
 @router.get("/imaging/patients/{patient_id}/snapshots", response_model=list[SnapshotOut])
 def patient_snapshots(patient_id: int, user: Clinician, db: DB):
+    patient_access(db, user, patient_id, imaging=True)
     return (db.query(ImagingSnapshot).join(ImagingStudy, ImagingStudy.id == ImagingSnapshot.study_id)
             .filter(ImagingStudy.patient_id == patient_id)
             .order_by(ImagingSnapshot.id.desc()).all())
@@ -291,6 +340,7 @@ def snapshot_image(snapshot_id: int, user: Clinician, db: DB):
     snap = db.get(ImagingSnapshot, snapshot_id)
     if not snap:
         raise HTTPException(404, "Snapshot not found")
+    _get_study(db, user, snap.study_id)
     path = STORAGE / snap.file_path
     if not path.exists():
         raise HTTPException(404, "Image file missing")
@@ -344,6 +394,7 @@ def review_finding(finding_id: int, body: FindingReview, user: Clinician, db: DB
     f = db.get(CdssFinding, finding_id)
     if not f:
         raise HTTPException(404, "Finding not found")
+    _get_study(db, user, f.analysis.study_id)
     f.review_status = body.review_status
     f.review_note = body.review_note
     f.reviewed_by = user.id if body.review_status != "pending" else None
@@ -364,6 +415,7 @@ def finding_to_plan(finding_id: int, body: ToPlanIn, user: Clinician, db: DB):
     f = db.get(CdssFinding, finding_id)
     if not f:
         raise HTTPException(404, "Finding not found")
+    _get_study(db, user, f.analysis.study_id)
     if f.treatment_plan_item_id:
         raise HTTPException(409, "Finding already added to a treatment plan")
     if not db.get(Service, body.service_id):

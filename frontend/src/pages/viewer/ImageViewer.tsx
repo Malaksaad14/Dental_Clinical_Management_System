@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react'
 import '../imagingWorkspace.css'
+import VoiceDictationButton from '../../components/VoiceDictationButton'
 import { api, messageFromError } from '../../api/client'
 import { applyFilters, applyWindow, hasFilters, NO_FILTERS, type FilterSettings } from './imageFilters'
 import { fetchPixelImage, type PixelImage } from './pixelApi'
@@ -33,6 +34,7 @@ interface DragState { tool: Tool; sx: number; sy: number; view0: ViewState; wc0:
 interface Props {
   studyId: number
   canAnnotate: boolean
+  enableVoice?: boolean
   overlays?: Overlay[]
   selectedOverlay?: number | string | null
   onSelectOverlay?: (id: number | string) => void
@@ -163,7 +165,7 @@ function drawShape(
 }
 
 export default function ImageViewer({
-  studyId, canAnnotate, overlays = [], selectedOverlay = null, onSelectOverlay,
+  studyId, canAnnotate, enableVoice = false, overlays = [], selectedOverlay = null, onSelectOverlay,
   externalView = null, onViewChange, onSnapshotSaved, height = 560,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -536,11 +538,17 @@ export default function ImageViewer({
             style={{ display: 'block', touchAction: 'none', cursor: tool === 'pan' ? 'grab' : tool === 'select' ? 'pointer' : 'crosshair' }}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
             onPointerLeave={() => setCursor('')} />
-          {textPos && <input autoFocus value={textPos.value} placeholder="Type text, press Enter"
-            onChange={(e) => setTextPos({ ...textPos, value: e.target.value })}
-            onKeyDown={(e) => { if (e.key === 'Enter') void submitText(); if (e.key === 'Escape') setTextPos(null) }}
-            onBlur={() => void submitText()}
-            style={{ position: 'absolute', left: textPos.sx, top: textPos.sy - 14, width: 200, padding: '2px 6px' }} />}
+          {textPos && <div style={{ position: 'absolute', left: Math.max(8, Math.min(textPos.sx, size.w - 260)), top: Math.max(8, textPos.sy - 14), zIndex: 3, width: 250, display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <input autoFocus value={textPos.value} placeholder="Type text, press Enter"
+              onChange={(e) => setTextPos((prev) => prev ? { ...prev, value: e.target.value } : null)}
+              onKeyDown={(e) => { if (e.key === 'Enter') void submitText(); if (e.key === 'Escape') setTextPos(null) }}
+              onBlur={(event) => { if (!enableVoice || !event.currentTarget.parentElement?.contains(event.relatedTarget as Node | null)) void submitText() }}
+              style={{ width: '100%', padding: '5px 7px', borderRadius: 6 }} />
+            {enableVoice && <>
+              <VoiceDictationButton label="DICOM text annotation" onAppend={(text) => setTextPos((prev) => prev ? { ...prev, value: [prev.value, text].filter(Boolean).join(' ') } : null)} />
+              <button type="button" style={btn(true)} onClick={() => void submitText()}>Add annotation</button>
+            </>}
+          </div>}
         </div>
 
         <div className="dc-stage-footer">
@@ -588,11 +596,13 @@ export default function ImageViewer({
       <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note about this study"
           style={{ flex: 1, padding: '4px 8px' }} />
+        {enableVoice && <VoiceDictationButton label="DICOM study note" onAppend={(text) => setNote((prev) => [prev, text].filter(Boolean).join(' '))} />}
         <button type="button" style={btn()} onClick={() => void addNote()}>Add note</button>
       </div>
       <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
         <input value={snapNote} onChange={(e) => setSnapNote(e.target.value)} placeholder="Comment for the saved image (optional)"
           style={{ flex: 1, padding: '4px 8px' }} />
+        {enableVoice && <VoiceDictationButton label="DICOM snapshot comment" onAppend={(text) => setSnapNote((prev) => [prev, text].filter(Boolean).join(' '))} />}
         <button type="button" style={btn(true)} onClick={() => void saveSnapshot()}>Save annotated image to patient record</button>
       </div>
       {message && <p className="success" role="status" style={{ fontSize: 13 }}>{message}</p>}
