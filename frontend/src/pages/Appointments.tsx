@@ -257,8 +257,10 @@ export default function Appointments() {
         <h3>Reschedule appointment #{reschedAp.id}</h3>
         <SlotPicker dentistId={reschedAp.dentist_id} serviceId={reschedAp.service_id}
           selected={reschedSlot} onPick={setReschedSlot} />
-        <button className="small primary" disabled={!reschedSlot} onClick={confirmReschedule}>Confirm new time</button>
-        <button className="small secondary" onClick={() => { setReschedId(null); setReschedSlot('') }}>Close</button>
+        <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+          <button className="small primary" disabled={!reschedSlot} onClick={confirmReschedule}>Confirm new time</button>
+          <button className="small secondary" onClick={() => { setReschedId(null); setReschedSlot('') }}>Close</button>
+        </div>
       </div>}
 
       <div className="table-wrap"><table>

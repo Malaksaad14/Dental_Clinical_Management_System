@@ -91,7 +91,7 @@ export default function InvoiceNew() {
         </label>
 
         {items.map((item, index) => (
-          <div className="span-all" key={index}>
+          <div className="span-all" key={index} style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '12px 0', borderBottom: '1px solid #e2e8f0' }}>
             <label>
               Service
               <select
@@ -135,10 +135,10 @@ export default function InvoiceNew() {
           </div>
         ))}
 
-        <button className="secondary span-all" type="button" onClick={addItem}>
+        <button className="secondary span-all" type="button" onClick={addItem} style={{ marginTop: 12 }}>
           Add another item
         </button>
-        <button className="primary span-all" type="submit" disabled={saving}>
+        <button className="primary span-all" type="submit" disabled={saving} style={{ marginTop: 8 }}>
           {saving ? 'Saving...' : 'Create invoice'}
         </button>
       </form>
