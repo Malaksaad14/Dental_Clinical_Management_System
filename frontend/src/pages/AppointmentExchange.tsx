@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { api, messageFromError } from '../api/client'
+import { useAuth } from '../auth/AuthContext'
 import { fetchAppointmentSamples, exportAppointmentMessage, type AppointmentSamples, type SiuTrigger } from '../services/hl7Appointments'
 import { sendHl7Message, type Hl7CommunicationResponse } from '../services/hl7Communication'
 import type { Appointment, Patient } from '../types'
@@ -25,6 +26,8 @@ const fmt = (iso: string) =>
 interface PatientSummary { first_name: string; last_name: string; date_of_birth: string | null; conditions: string | null }
 
 export default function AppointmentExchange() {
+  const { user } = useAuth()
+  const canReadClinicalSummary = user?.role === 'admin' || user?.staff_type === 'dentist'
   const [params, setParams] = useSearchParams()
   const fileRef = useRef<HTMLInputElement | null>(null)
   const [patients, setPatients] = useState<Patient[]>([])
@@ -60,7 +63,7 @@ export default function AppointmentExchange() {
   }, [loadSamples])
 
   const loadPatient = useCallback(async (id: number, signal?: AbortSignal) => {
-    setSummary(null); setSummaryNote('')
+    setSummary(null); setSummaryNote(canReadClinicalSummary ? '' : 'Clinical details are restricted for this role.')
     try {
       const list = await api.get<Appointment[]>(`/appointments/patient/${id}`, { signal })
       if (signal?.aborted) return
@@ -69,6 +72,8 @@ export default function AppointmentExchange() {
       if (signal?.aborted) return
       setError(messageFromError(e))
     }
+    // Scheduling staff only need patient ID + appointment history, not ORU clinical data.
+    if (!canReadClinicalSummary) return
     try {
       // Member 3's patient exchange: export the ORU^R01 then read it back as a summary.
       const out = await api.get<{ message: string }>(`/hl7/patients/${id}/export`, { signal })
@@ -79,7 +84,7 @@ export default function AppointmentExchange() {
     } catch (e) {
       if (!signal?.aborted) setSummaryNote(messageFromError(e))
     }
-  }, [])
+  }, [canReadClinicalSummary])
 
   useEffect(() => {
     if (!patientId) return
@@ -150,8 +155,13 @@ export default function AppointmentExchange() {
         {patientId && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 14 }}>
             <div style={{ border: '1px solid #e2e8f0', borderRadius: 12, padding: 18 }}>
-              <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--ink)', marginBottom: 14 }}>Patient summary</div>
-              {summary ? (
+              <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--ink)', marginBottom: 14 }}>{canReadClinicalSummary ? 'Patient summary' : 'Scheduling patient'}</div>
+              {!canReadClinicalSummary ? (
+                <div style={{ fontSize: 14, color: 'var(--ink)' }}>
+                  <strong>{patients.find((p) => p.id === patientId)?.first_name} {patients.find((p) => p.id === patientId)?.last_name}</strong>
+                  <div className="hint" style={{ marginTop: 6 }}>Patient #{patientId} · Medical information is not displayed for this role.</div>
+                </div>
+              ) : summary ? (
                 <>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
                     <span style={{
@@ -252,6 +262,16 @@ export default function AppointmentExchange() {
           }} />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           <button type="button" className="small secondary" disabled={busy} onClick={() => fileRef.current?.click()}>Upload .hl7 or .txt</button>
+          <button type="button" className="small primary"
+            disabled={busy || !patientId || !samples?.ready || samples.patient_id !== patientId || !samples.examples.siu_s12_book}
+            onClick={() => {
+              if (!samples?.examples.siu_s12_book) return
+              setMessage(samples.examples.siu_s12_book)
+              setResult(null)
+              setError('')
+            }}>
+            Prepare booking (SIU^S12)
+          </button>
           <select aria-label="Load a sample appointment message" disabled={!patientId || !samples || samples.patient_id !== patientId || busy} style={{ flex: '1 1 260px' }} value=""
             onChange={(e) => { if (e.target.value) { setMessage(samples!.examples[e.target.value]); setResult(null); setError('') } }}>
             <option value="">Load a sample</option>

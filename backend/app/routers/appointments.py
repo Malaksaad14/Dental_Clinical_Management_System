@@ -273,7 +273,13 @@ def patient_history(
     db: Annotated[Session, Depends(get_db)],
     status: str | None = Query(None, pattern="^(scheduled|rescheduled|completed|cancelled|no_show)$"),
 ):
-    patient_access(db, user, patient_id)
+    # Operational appointment history is distinct from protected clinical records.
+    # Dentist remains restricted to assigned patients; others must have a booking role.
+    kind = require_staff_type(db, user, "assistant", "receptionist", "dentist")
+    if db.get(Patient, patient_id) is None:
+        raise HTTPException(status_code=404, detail="Patient not found")
+    if kind == "dentist":
+        patient_access(db, user, patient_id)
     q = select(Appointment).where(Appointment.patient_id == patient_id)
     if status:
         q = q.where(Appointment.status == status)
